@@ -52,4 +52,4 @@ dotnet run --project ./src/MarkLite/MarkLite.csproj
 - Ctrl+E 在阅读与即时编辑之间切换。Ctrl+F 查找，Ctrl+H 在编辑模式下替换。
 - Ctrl+Shift+P 打开命令面板。编辑时在行首输入 / 可选择插入操作。
 - 图片一般保存在文档同级的 assets 文件夹。迁移文档时请一起复制图片。
-- 自动保存默认关闭。设置、历史和恢复数据位于 %AppData%\MarkLite，不随源码提交。
+- 自动保存默认关闭。设置、历史和恢复数据位于 %AppData%\MarkLite。
