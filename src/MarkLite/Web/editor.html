@@ -1,0 +1,1710 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'nonce-mdlite-ui'; style-src 'self' 'unsafe-inline'; img-src http: https: data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<script nonce="mdlite-ui">
+function paintTokens({dark,tokens,tables,layout}){
+    const root=document.documentElement;
+    for(const [key,color] of Object.entries(tokens))root.style.setProperty('--'+key,color);
+    root.dataset.theme=dark?'dark':'light';
+    root.dataset.tables=tables||'Auto';
+    const fonts=['"Segoe UI","Microsoft YaHei UI",sans-serif','Georgia,"SimSun",serif','"KaiTi","STKaiti",serif'];
+    root.style.setProperty('--measure',['640px','820px','1100px','100%'][layout.Width]);
+    root.style.setProperty('--bodyFont',fonts[layout.Font]);
+    root.style.setProperty('--bodySize',layout.Size+'px');
+    root.style.setProperty('--leading',[1.5,1.85,2.2][layout.Line]);
+    root.dataset.paragraph=layout.Paragraph;
+    root.dataset.wrap=layout.WrapCode;
+    root.style.colorScheme=root.dataset.theme;
+}
+paintTokens(window.__appearance);
+</script>
+<link rel="stylesheet" href="/vditor/dist/index.css">
+<script src="/vditor/dist/index.min.js"></script>
+<script id="vditorLuteScript" src="/vditor/dist/js/lute/lute.min.js"></script>
+<script id="vditorI18nScriptzh_CN" src="/vditor/dist/js/i18n/zh_CN.js"></script>
+<style>
+:root,main .edit.vditor {
+    --textarea-background-color:var(--card);--panel-shadow:0 4px 16px var(--popupShadow);
+    --heading-border-color:var(--line);--blockquote-color:var(--muted);
+    --ir-heading-color:var(--sage);--ir-title-color:var(--muted);--ir-bi-color:var(--sage);
+    --ir-link-color:var(--sage);--ir-paren-color:var(--sage);
+    --motion:150ms ease-out;
+    --panel-background-color:var(--card); --toolbar-background-color:var(--paper);
+    --toolbar-icon-color:var(--muted); --toolbar-icon-hover-color:var(--sage);
+    --border-color:var(--line); --textarea-text-color:var(--ink);
+    --second-color:var(--muted); --ir-bracket-color:var(--sage);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px "Segoe UI","Microsoft YaHei UI",sans-serif}
+::selection{background:var(--selection);color:var(--ink)}
+main{display:flex;height:100vh;overflow:auto;padding:16px}
+main>section{
+    min-width:155px;flex:1 0 0;display:flex;flex-direction:column;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 4px 16px var(--softShadow),0 1px 3px var(--edgeShadow);
+    overflow:hidden;container-type:inline-size;transition:border-color var(--motion),box-shadow var(--motion);
+}
+main.multi>section.active{border-color:var(--activeLine)}
+main>section.dragging{border-color:var(--sage);box-shadow:0 0 0 3px var(--wash)}
+main>section>header{
+    flex:0 0 36px;display:flex;align-items:center;gap:8px;padding:0 13px;
+    background:var(--panelHeader);border-bottom:1px solid var(--line);
+}
+.ui-icon{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+header>.ui-icon{color:var(--muted);transition:color var(--motion)}
+.active>header>.ui-icon{color:var(--sage)}
+main>section>header b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+main>section>header i{flex:0 0 7px;height:7px;background:var(--dirty);border-radius:50%}
+main>section>header button,.empty button{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
+    font:inherit;border-radius:8px;padding:0 14px;min-height:36px;background:var(--wash);
+    color:var(--sage);border:1px solid transparent;
+}
+main>section>header button{margin-left:auto;background:transparent;font-size:12px;min-height:26px;padding:0 8px;white-space:nowrap}
+main>section>header button:hover{background:var(--wash);color:var(--deep)}
+button,.vditor-toolbar__item>*,.vditor-reset a,.split::after{
+    transition:color var(--motion),background-color var(--motion),border-color var(--motion),
+               box-shadow var(--motion),opacity var(--motion),transform var(--motion);
+}
+button:focus-visible,.split:focus-visible,.vditor-reset a:focus-visible{
+    outline:none;box-shadow:0 0 0 3px var(--focus);
+}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:wait}
+.empty{
+    flex:none;position:relative;margin:auto;display:flex;flex-direction:column;align-items:center;
+    width:min(450px,calc(100% - 52px));text-align:center;padding:clamp(22px,6vh,52px) 14px;
+    background:var(--emptySurface);border-radius:16px;color:var(--muted);
+    transition:background-color var(--motion);
+}
+.dashes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--dashes);transition:color var(--motion)}
+.dashes rect{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:6 6;rx:15px;ry:15px}
+.dragging .dashes,.empty:hover .dashes{color:var(--dropFocus)}
+.dragging .empty{background:var(--wash)}
+.empty>.ui-icon{color:var(--sage);margin-bottom:20px}
+.empty strong{font-size:clamp(16px,3.2cqw,21px);font-weight:600;color:var(--ink);line-height:1.5}
+.empty p{margin:8px 0 24px;line-height:1.7}
+.empty button{background:var(--card);border-color:var(--buttonLine);box-shadow:0 1px 3px var(--buttonShadow)}
+.empty button:hover{color:var(--deep);background:var(--wash);border-color:var(--buttonFocus)}
+.empty kbd{font:12px "Segoe UI",sans-serif;color:var(--muted);border-left:1px solid var(--line);padding-left:10px;margin-left:4px}
+.split{width:12px;flex:none;cursor:col-resize;touch-action:none;display:grid;place-items:center;border-radius:5px}
+.split::after{content:"";width:2px;height:32px;border-radius:2px;background:var(--scroll)}
+.split:is(:hover,:active,:focus-visible)::after{background:var(--sage);transform:scaleY(1.28)}
+.read,.edit{flex:1;min-height:0;overflow:auto;scrollbar-color:var(--scrollPage) transparent;scrollbar-width:thin}
+.read{padding:clamp(16px,5cqw,56px);overflow-wrap:anywhere}
+.read>article{max-width:var(--measure);margin:auto}
+.edit.vditor{border:none;border-radius:0}
+.edit .vditor-ir>pre.vditor-reset{padding:24px max(5%,(100% - var(--measure))/2)!important;overflow:auto;scrollbar-color:var(--scrollPage) transparent;scrollbar-width:thin}
+.edit .vditor-toolbar{padding:3px 8px!important;background:var(--paper);border-color:var(--line);box-shadow:none}
+.edit .vditor-toolbar__item>button:hover{background:var(--wash);border-radius:6px}
+main .vditor-reset{color:var(--ink);font:var(--bodySize)/var(--leading) var(--bodyFont)}
+main .edit .vditor-ir>pre.vditor-reset{font-size:var(--bodySize)!important;line-height:var(--leading)!important;font-family:var(--bodyFont)!important}
+html[data-paragraph="0"] main .vditor-reset>p:not(:last-child){margin-bottom:.4em}
+html[data-paragraph="2"] main .vditor-reset>p:not(:last-child){margin-bottom:1.6em}
+html[data-wrap=true] main .vditor-reset pre>code:not(.language-math,.language-mermaid),
+html[data-wrap=true] main .vditor-reset pre>code.hljs span{
+    white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:normal;
+}
+main .vditor-reset :is(h1,h2,h3,h4,h5,h6){
+    color:var(--ink);font-family:Georgia,"Microsoft YaHei UI",serif;font-weight:600;line-height:1.42;
+    border-color:var(--line);letter-spacing:-.01em;
+}
+main .vditor-reset a{color:var(--sage);text-underline-offset:3px}
+main .vditor-reset a:hover{color:var(--deep);text-decoration:underline}
+main .vditor-reset blockquote{color:var(--muted);border-left:2px solid var(--quote)}
+main .vditor-reset table :is(tr,td,th){border-color:var(--line)}
+main .vditor-reset table th{background:var(--tableHead)}
+main .vditor-reset table tbody tr:nth-child(even){background:var(--tableStripe)}
+main .vditor-reset :not(pre)>code:not([class*="language-"]){background:var(--code) !important;color:var(--codeInk) !important;border-radius:4px}
+main .vditor-reset hr{height:1px;border:0;background:var(--line)}
+@container(max-width:320px){
+    .empty{width:calc(100% - 24px);padding:26px 8px}
+    .empty p{font-size:12px;margin:6px 0 16px}
+    .empty button{padding:0 10px}
+    main>section>header{padding:0 8px;gap:5px}
+}
+@container(max-width:212px){
+    .empty kbd,.empty strong span,.empty p span,main>section>header>.ui-icon{display:none}
+    main>section>header button{padding:0 3px}
+    .empty strong{font-size:15px}
+}
+@media(max-height:410px){
+    .empty{padding-block:16px}
+    .empty>.ui-icon{margin-bottom:8px;height:32px}
+    .empty p{margin:5px 0 12px}
+}
+/* Pane header and drop targets */
+main>section{position:relative}
+main>section>header{gap:6px;padding-inline:10px}
+main>section>header b{flex:1;min-width:0}
+main>section>header .modes{display:flex;flex:none;border-radius:12px;padding:2px;background:var(--stone)}
+main>section>header .modes button,main>section>header .close{
+    margin:0;font-size:12px;min-height:23px;padding:0 7px;color:var(--muted);gap:4px;border-radius:10px;
+}
+main>section>header .modes button[aria-pressed=true]{
+    color:var(--sage);background:var(--popup);box-shadow:0 1px 3px var(--line);
+}
+main>section>header .close{padding:0;width:23px}
+main>section>header .close:hover{color:var(--deep);background:var(--wash)}
+@container(max-width:390px){.modes span{display:none}}
+@container(max-width:240px){
+    main>section>header{padding:0 4px;gap:3px}
+    main>section>header .modes button{padding:0 4px}
+}
+.dropHint{
+    position:absolute;z-index:20;inset:5px;display:grid;place-items:center;pointer-events:none;
+    background:var(--drop);border:1.5px dashed var(--sage);border-radius:10px;
+    color:var(--deep);font-weight:600;text-align:center;padding:6px;
+}
+.dropHint[data-side="-1"]{right:50%}
+.dropHint[data-side="1"]{left:50%}
+.afterBlock{
+    position:fixed;z-index:42;width:22px;height:22px;display:grid;place-items:center;padding:0;
+    border:1px solid var(--line);border-radius:6px;color:var(--sage);background:var(--popup);
+    cursor:pointer;box-shadow:0 2px 6px var(--softShadow);transition:background var(--motion);
+}
+.afterBlock:hover{background:var(--wash)}
+.edit .vditor-ir pre[contenteditable]{caret-color:var(--sage)}
+.edit .vditor-ir pre[contenteditable]>[data-current]{background-color:var(--current);border-radius:4px}
+main .vditor-reset table{
+    display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent;
+}
+main .vditor-reset table>:is(thead,tbody,tfoot){
+    display:table;width:100%;min-width:var(--columns,0);table-layout:fixed;border-collapse:collapse;
+}
+main .vditor-reset table :is(th,td),main .vditor-reset table :is(td,th) :is(code,a,p):not(.language-math){
+    white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;
+}
+main .vditor-reset table :is(th,td){padding:8px 10px;vertical-align:middle;line-height:1.7}
+html[data-tables=Wide] main .vditor-reset table :is(th,td){padding:12px 15px;line-height:1.85}
+html[data-tables=Compact] main .vditor-reset table :is(th,td){padding:4px 6px;line-height:1.5}
+/* Treat a formula as one inline object. KaTeX owns the widths of its nested spans. */
+main .vditor-reset table .katex{
+    display:inline-block;vertical-align:middle;white-space:nowrap;word-break:normal;overflow-wrap:normal;
+    max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-block:.12em;
+}
+main .vditor-reset table .katex-html{display:block;width:max-content;white-space:nowrap}
+.edit table :is(th,td){cursor:text}
+.edit table [data-cell]{outline:1px solid var(--sage);outline-offset:-1px;background:var(--wash)}
+.edit .vditor-ir__link{color:var(--sage);text-decoration:underline;text-underline-offset:3px}
+.edit [data-type="a"]:hover{background:var(--wash);border-radius:4px}
+.float,.chartTools{
+    display:flex;align-items:center;gap:3px;border:1px solid var(--line);background:var(--popup);
+    padding:4px;border-radius:9px;box-shadow:0 4px 18px var(--popupShadow);
+    font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--ink);white-space:normal;
+}
+.float{position:fixed;z-index:55;flex-wrap:wrap;max-width:calc(100vw - 16px)}
+.float button,.chartTools button,.viewer>button{
+    min-height:26px;display:inline-flex;align-items:center;justify-content:center;
+    padding:4px 7px;color:var(--ink);border:0;background:transparent;border-radius:6px;cursor:pointer;font:inherit;
+}
+.float button:hover,.chartTools button:hover,.viewer>button:hover,.float button[aria-pressed=true]{
+    background:var(--wash);color:var(--deep);
+}
+.float .divider{height:16px;width:1px;background:var(--line);margin:0 2px}
+.float form{display:grid;width:min(310px,calc(100vw - 36px));gap:8px;padding:6px}
+.float input{font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);padding:8px;min-width:0}
+.float input:focus{outline:1px solid var(--sage)}
+.float .apply{background:var(--wash);color:var(--deep)}
+.linkHint{position:fixed;background:var(--primaryHover);color:var(--onPrimary);z-index:58;pointer-events:none;padding:4px 8px;border-radius:5px;font-size:12px}
+/* Only the drawing surface scrolls, never the document or controls. */
+main .vditor-reset pre:has(.chart),.edit .vditor-ir__preview:has(.chart){
+    max-height:none!important;overflow:visible!important;padding:0;background:transparent;
+}
+.chart{display:block!important;position:relative;width:100%;max-width:100%;overflow:visible!important;
+    padding:0!important;margin:12px 0;background:var(--card);white-space:normal;text-align:left}
+.chartArea{width:100%;overflow:auto;cursor:grab;touch-action:none;user-select:none;min-height:44px;max-height:68vh;scrollbar-width:thin}
+.chartArea:active{cursor:grabbing}
+.chartArea>svg{display:block;margin:auto;max-width:none!important;max-height:none!important;overflow:visible}
+.chartArea foreignObject{overflow:visible}
+.chartTools{position:absolute;right:5px;top:5px;z-index:3;opacity:0;pointer-events:none;transition:opacity var(--motion);max-width:calc(100% - 10px);flex-wrap:wrap}
+.chart:is(:hover,:focus-within) .chartTools,.viewer .chartTools{opacity:1;pointer-events:auto}
+.chartTools output{font-size:11px;color:var(--muted);min-width:33px;text-align:center}
+.viewer{position:fixed;inset:0;display:flex;align-items:center;z-index:80;background:var(--paper);padding:48px 16px 16px}
+.viewer>.chart{margin:0;border-radius:12px;box-shadow:0 2px 12px var(--line);padding:10px!important}
+.viewer .chartArea{height:calc(100vh - 84px);max-height:none;display:flex}
+.viewer .chartArea>svg{flex:none}
+.viewer>button{position:absolute;top:10px;right:16px}
+/* Compact pane-local formatting strip */
+.edit .vditor-toolbar{display:none!important}
+.format{flex:none;display:flex;align-items:center;gap:2px;padding:4px 6px;border-bottom:1px solid var(--line);background:var(--paper)}
+.format button,.formatMenu button,.gridPicker button{
+    border:0;display:inline-flex;gap:5px;align-items:center;justify-content:center;cursor:pointer;
+    border-radius:6px;background:transparent;color:var(--ink);font:inherit;min-height:27px;
+}
+.format button{flex:none;width:28px;padding:0;color:var(--muted)}
+.format button[data-cmd=heading],.format button[data-cmd=math]{width:37px}
+.format button:is(:hover,:focus-visible),.formatMenu button:hover,.gridPicker button:hover,
+.format button[aria-pressed=true]{background:var(--wash);color:var(--deep)}
+.format .divider{width:1px;flex:none;background:var(--line);height:16px;margin:0 4px}
+.formatMenu{display:grid;min-width:170px;overflow:auto;max-height:min(370px,calc(100vh - 20px))}
+.formatMenu button{justify-content:flex-start;text-align:left;gap:9px;padding:6px 9px}
+.formatMenu kbd{margin-left:auto;font:11px "Segoe UI";color:var(--muted)}
+main .vditor-ir__node[data-type=code]>code{background:var(--code);padding:2px 4px;border-radius:4px}
+.float form.linkForm{width:min(366px,calc(100vw - 36px));padding:10px;gap:7px}
+.linkForm label{font-size:12px;font-weight:600;display:grid;gap:5px}
+.linkForm input{font:13px "Segoe UI","Microsoft YaHei UI",sans-serif;font-weight:400;width:100%}
+.linkForm small{color:var(--muted);font-size:12px;line-height:1.6}
+.linkForm .actions{display:flex;gap:6px;align-items:center}
+.linkForm .actions .pick{color:var(--sage);margin-right:auto}
+.linkForm .actions .apply{color:var(--onPrimary);background:var(--primary);padding:5px 12px}
+.linkForm .actions .apply:hover{background:var(--primaryHover);color:var(--onPrimary)}
+.float form.gridPicker{width:226px;gap:7px;max-height:calc(100vh - 24px);overflow:auto}
+.gridPicker>div{display:flex;align-items:center;justify-content:space-between}
+.gridPicker output{color:var(--sage)}
+.gridPicker .cells{display:grid;grid-template-columns:repeat(8,1fr);gap:0}
+.gridPicker .cells button{padding:2px;min-height:0;aspect-ratio:1;background:transparent}
+.gridPicker .cells button:before{content:"";width:100%;height:100%;border-radius:4px;border:1px solid var(--line);background:var(--paper)}
+.gridPicker .cells button.paint:before{background:var(--wash);border-color:var(--sage)}
+.gridPicker .dimensions input{width:54px;padding:5px}
+.gridPicker small{color:var(--muted);font-size:11px}
+.grip,main.multi>section>header>.ui-icon:first-child{display:none}
+main.multi>section>header .grip{display:block}
+main.multi>section>header{cursor:grab;user-select:none;touch-action:none}
+main.reordering,main.reordering>section>header{cursor:grabbing}
+main.reordering{overflow:hidden}
+main>section.moving{opacity:.62;z-index:30;box-shadow:0 5px 20px var(--moveShadow)}
+.split{position:relative;z-index:2}
+.split::before{content:"";position:absolute;inset:0 -2px}
+.split::after{width:1px;height:100%;background:var(--line);pointer-events:none}
+.split:is(:hover,:active,:focus-visible)::after{transform:none}
+@container(max-width:200px){main.multi>section>header .grip{width:9px}}
+html{background:var(--paper);accent-color:var(--sage)}
+*{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+::placeholder{color:var(--placeholder)}
+.edit.vditor,.edit .vditor-content,.edit .vditor-ir,.edit pre[contenteditable]{background:var(--card);color:var(--ink)}
+main .vditor-reset table tr{background:var(--card)}
+main .vditor-reset :is(pre>code.hljs,pre>code:not(.language-math):not(.language-mermaid)){
+    background-color:var(--codeBlock);color:var(--codeInk);border-color:var(--line);
+}
+main .vditor-reset :is(.katex,.katex-display,.language-math){color:var(--ink)}
+main .vditor-reset .katex svg{fill:currentColor}
+main .vditor-reset :is(.vditor-copy,.vditor-copy span,.vditor-copy textarea){background:var(--code);color:var(--muted);border-color:var(--line)}
+main .vditor-reset .vditor-copy svg{color:var(--muted);fill:currentColor}
+main .vditor-reset .vditor-copy span:hover{background:var(--hover);color:var(--sage)}
+main .vditor-reset .vditor-ir__link{color:var(--sage)}
+main .vditor-reset :is(code,.vditor-ir__preview) .chart{color:var(--ink)}
+main .vditor-reset :is(.vditor-ir__preview,pre):has(.language-math){background:transparent}
+main .vditor-reset pre:has(>code.hljs){background:var(--codeBlock)}
+main .vditor-reset mark{color:var(--ink);background:var(--selection)}
+main .vditor-reset input[type=checkbox]{accent-color:var(--primary)}
+main .vditor-reset :is(kbd,.vditor-ir__tooltip){background:var(--code);color:var(--codeInk);border-color:var(--codeLine)}
+main .vditor-reset .vditor-ir__marker--pre>code{color:var(--codeInk)}
+main .vditor-reset :not(pre)>code{box-shadow:inset 0 0 0 1px var(--codeLine)}
+main .vditor-reset blockquote{background:var(--quoteSurface)}
+main .vditor-reset :is(h1,h2,h3,h4,h5,h6){border-color:var(--line)}
+main .vditor-reset table td[data-cell],main .vditor-reset table th[data-cell]{background:var(--wash)}
+.float input{caret-color:var(--sage)}
+.linkForm .actions .apply:active{background:var(--primaryPressed)}
+.edit :is(.vditor-hint,.vditor-panel,.vditor-panel__row input){background:var(--popup);color:var(--ink);border-color:var(--line)}
+.chartArea svg :is(.nodeLabel,.edgeLabel,.messageText,.loopText,.labelText){color:var(--ink)}
+html[data-theme=dark] .chartArea svg :is(text,tspan){fill:var(--ink)!important}
+html[data-theme=dark] .chartArea svg :is(.section,.task,.actor,.labelBox,.note,.label-container,.edgeLabel rect){fill:var(--node)!important;stroke:var(--nodeLine)!important}
+html[data-theme=dark] .chartArea svg :is(.section0,.section1,.section2,.section3){fill:var(--tableStripe)!important}
+html[data-theme=dark] .chartArea svg .grid .tick line{stroke:var(--scroll)!important}
+</style>
+<link rel="stylesheet" href="features.css"></head>
+<body>
+<main></main>
+<script nonce="mdlite-ui">
+'use strict';
+const host=window.chrome.webview, main=document.querySelector('main');
+const cdn=location.origin+'/vditor';
+const panes=[], splits=[], sizes={1:[1],2:[1,1],3:[1,1,1]};
+let active=1, count=1, sync=false, version=0;
+const send=(type,pane=active,extra={})=>host.postMessage({type,pane,...extra});
+const fail=err=>send('error',active,{message:String(err)});
+let appearance=window.__appearance,revision=0;
+const codeStyle=()=>appearance.dark?'github-dark-dimmed':'github';
+const contentStyle=()=>appearance.dark?'dark':'light';
+const editorStyle=()=>appearance.dark?'dark':'classic';
+function updateSyntax(){
+    for(const [id,path] of [
+        ['vditorContentTheme','css/content-theme/'+contentStyle()+'.css'],
+        ['vditorHljsStyle','js/highlight.js/styles/'+codeStyle()+'.min.css']
+    ]){
+        const sheet=document.getElementById(id),href=cdn+'/dist/'+path;
+        if(sheet&&sheet.href!==href)sheet.href=href;
+    }
+}
+async function applyTheme(next){
+    const changed=next.dark!==appearance.dark;
+    const layoutChanged=next.tables!==appearance.tables||JSON.stringify(next.layout)!==JSON.stringify(appearance.layout);
+    const anchors=[];
+    if(layoutChanged)for(const i of order){
+        const p=panes[i],area=scroller(p);
+        if(!p.loaded||area.scrollTop<1)continue;
+        p.stopRestore?.();
+        const top=area.getBoundingClientRect().top;
+        const blocks=(p.editing?area:area.firstElementChild)?.children;
+        if(!blocks?.length)continue;
+        let lo=0,hi=blocks.length-1;
+        while(lo<hi){
+            const mid=(lo+hi)>>1;
+            if(blocks[mid].getBoundingClientRect().bottom<=top)lo=mid+1;
+            else hi=mid;
+        }
+        const node=blocks[lo],rect=node.getBoundingClientRect();
+        anchors.push({node,area,top,fraction:(top-rect.top)/Math.max(1,rect.height)});
+    }
+    appearance=next;paintTokens(next);
+    if(layoutChanged)main.querySelectorAll('table').forEach(sizeTable);
+    for(const {node,area,top,fraction} of anchors){
+        const rect=node.getBoundingClientRect();
+        area.scrollTop+=rect.top-top+rect.height*fraction;
+    }
+    if(!changed)return;
+    revision++;
+    for(const p of panes.slice(1)){
+        if(p.editor?.vditor?.options&&!p.busy)p.editor.setTheme(editorStyle(),contentStyle(),codeStyle());
+    }
+    updateSyntax();
+    if(window.mermaid&&chartConfig){
+        mermaid.initialize(chartConfig);
+        await Promise.all([...chartObservers.keys()].filter(area=>area.isConnected).map(area=>area.repaint?.()));
+    }
+}
+const options=()=>({markdown:{sanitize:true,footnotes:true,gfmAutoLink:true,mark:true},
+    math:{engine:'KaTeX',inlineDigit:true},hljs:{enable:true,style:codeStyle()},
+    theme:{current:contentStyle(),path:cdn+'/dist/css/content-theme'}});
+function select(n,notify=true){
+    active=n;
+    for(const p of panes.slice(1)) p.root.classList.toggle('active',p.n===n);
+    if(notify) send('active',n);
+}
+let order=[1];
+function layout(ids){
+    const changed=order.join()!==ids.join();
+    const moving=changed&&ids.length===count&&ids.every(id=>order.includes(id));
+    const old=moving?ids.map(id=>panes[id].root.getBoundingClientRect().left):[];
+    if(moving)sizes[count]=ids.map(id=>sizes[count][order.indexOf(id)]);
+    order=ids;
+    count=ids.length;
+    main.classList.toggle('multi',count>1);
+    if(changed){if(!moving)sizes[count]=ids.map(()=>1);dismiss()}
+    for(const p of panes.slice(1)){
+        const pos=ids.indexOf(p.n);
+        p.root.hidden=pos<0;
+        p.root.style.order=pos*2;
+        p.root.style.flexGrow=sizes[count][pos]||1;
+        if(!p.loaded)p.title.textContent='窗口 '+(pos+1);
+    }
+    for(let i=1;i<=2;i++){
+        splits[i].hidden=i>=count;
+        splits[i].style.order=i*2-1;
+    }
+    if(moving)ids.forEach((id,i)=>{
+        const root=panes[id].root;
+        const delta=old[i]-root.getBoundingClientRect().left;
+        root.animate([{transform:'translateX('+delta+'px)'},{transform:'none'}],{duration:150,easing:'ease-out'});
+    });
+}
+function moveHandle(p,header){
+    header.onpointerdown=e=>{
+        if(count<2||!p.loaded||e.button!==0||e.target.closest('button,.modes'))return;
+        e.preventDefault();dismiss();
+        const start=e.clientX,slots=order.map(id=>({id,rect:panes[id].root.getBoundingClientRect()}));
+        let target=null,moved=false;
+        header.setPointerCapture(e.pointerId);
+        function reset(){
+            header.onpointermove=header.onpointerup=header.onlostpointercapture=null;
+            document.removeEventListener('keydown',escape,true);
+            for(const id of order)panes[id].root.querySelector('.dropHint').hidden=true;
+            p.root.style.transform='';
+            p.root.classList.remove('moving');
+            main.classList.remove('reordering');
+        }
+        function escape(key){if(key.key==='Escape')reset()}
+        document.addEventListener('keydown',escape,true);
+        header.onpointermove=ev=>{
+            const dx=ev.clientX-start;
+            if(!moved&&Math.abs(dx)<5)return;
+            moved=true;
+            main.classList.add('reordering');p.root.classList.add('moving');
+            p.root.style.transform='translateX('+dx+'px)';
+            target=slots.find(({rect})=>ev.clientX>=rect.left-6&&ev.clientX<rect.right+6&&
+                ev.clientY>=rect.top-8&&ev.clientY<rect.bottom)?.id;
+            for(const id of order){
+                const hint=panes[id].root.querySelector('.dropHint');
+                hint.hidden=id===p.n||id!==target;
+                hint.dataset.side=0;
+                hint.textContent='移动到窗口 '+(order.indexOf(id)+1);
+            }
+        };
+        header.onlostpointercapture=reset;
+        header.onpointerup=()=>{
+            reset();
+            if(moved&&target&&p.n!==target)send('reorder',p.n,{target});
+        };
+    };
+}
+function separator(i){
+    const bar=document.createElement('div');
+    bar.className='split';main.append(bar);splits[i]=bar;
+    bar.title='拖动调宽 · 双击恢复等宽';
+    bar.setAttribute('role','separator');bar.setAttribute('aria-orientation','vertical');
+    bar.tabIndex=0;
+    const equal=()=>{sizes[count]=order.map(()=>1);layout(order)};
+    bar.ondblclick=equal;
+    function adjust(a,b,delta,sum){
+        const w=Math.max(155,Math.min(a+b-155,a+delta));
+        sizes[count][i-1]=sum*w/(a+b);
+        sizes[count][i]=sum-sizes[count][i-1];
+        layout(order);
+    }
+    const metrics=()=>[panes[order[i-1]].root.offsetWidth,panes[order[i]].root.offsetWidth,sizes[count][i-1]+sizes[count][i]];
+    bar.onkeydown=e=>{
+        if(e.key==='Enter')equal();
+        if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+        e.preventDefault();const [a,b,sum]=metrics();adjust(a,b,e.key==='ArrowLeft'?-12:12,sum);
+    };
+    bar.onpointerdown=e=>{
+        if(e.button!==0)return;
+        e.preventDefault();dismiss();bar.setPointerCapture(e.pointerId);
+        const [a,b,sum]=metrics();
+        bar.onpointermove=ev=>adjust(a,b,ev.clientX-e.clientX,sum);
+        bar.onlostpointercapture=()=>bar.onpointermove=null;
+    };
+}
+function scroller(p){return p.editing?p.edit.querySelector('.vditor-ir>pre.vditor-reset')||p.edit:p.read}
+function scroll(p,e){
+    if(!sync||p.n!==active||e.target!==scroller(p)) return;
+    const s=e.target, ratio=s.scrollTop/Math.max(1,s.scrollHeight-s.clientHeight);
+    for(const i of order) if(i!==active){
+        const t=scroller(panes[i]);
+        t.scrollTop=ratio*(t.scrollHeight-t.clientHeight);
+    }
+}
+// Only rewrite the rendered image. Keep the document's relative Markdown paths.
+function fixImage(p,img){
+    const raw=img.getAttribute('src');
+    if(!raw||/^(?:[a-z][\w+.-]*:|\/\/|#)/i.test(raw)) return;
+    const url=new URL(raw.replaceAll('\\','/'),p.base);
+    url.searchParams.set('_mdlite',p.version);
+    img.src=url.href;
+}
+function images(p,node){
+    if(node.nodeType!==1) return;
+    if(node.matches('img')) fixImage(p,node);
+    node.querySelectorAll('img').forEach(img=>fixImage(p,img));
+}
+function value(p){
+    if(!p.editing||!p.editor) return p.text;
+    const md=p.editor.getValue();
+    return md===p.baseline?p.initial:md;
+}
+function dirty(p,changed){
+    p.refresh?.();p.schedule?.(changed);
+    if(p.dot.hidden===!changed)return;
+    p.dot.hidden=!changed;
+    send(changed?'dirty':'clean',p.n);
+}
+function mark(p,md=value(p)){checkpoint(p,md);dirty(p,md!==p.saved)}
+function preview(p,output=null,source=p.text){
+    const article=document.createElement('article');
+    (output||p.read).replaceChildren(article);
+    return Vditor.preview(article,source,{...options(),cdn,lang:'zh_CN',anchor:0,
+        render:{media:{enable:false}},transform:html=>{
+            const template=document.createElement('template');
+            template.innerHTML=html;
+            template.content.querySelectorAll('style,script,iframe,object,embed,link,meta,base,form').forEach(el=>el.remove());
+            template.content.querySelectorAll('img').forEach(img=>fixImage(p,img));
+            return template.innerHTML;
+        }}).catch(e=>{if(output)throw e;fail(e)});
+}
+async function mode(p,editing){
+    if(!p.loaded||p.busy||p.editing===editing) return;
+    p.closeUI?.();
+    dismiss();
+    p.busy=true; p.toggle.inert=true;
+    try{
+        const s=scroller(p), ratio=s.scrollTop/Math.max(1,s.scrollHeight-s.clientHeight);
+        p.text=value(p);
+        p.read.hidden=editing; p.edit.hidden=!editing;
+        if(editing){
+            if(!p.editor){
+                await new Promise((resolve,reject)=>{
+                    const timeout=setTimeout(()=>reject(Error('编辑器初始化超时')),15000);
+                    p.editor=new Vditor(p.edit.id,{cdn,lang:'zh_CN',mode:'ir',theme:editorStyle(),height:'100%',width:'100%',
+                        cache:{enable:false},counter:{enable:false},resize:{enable:false},
+                        toolbar:['bold','italic','link','list','code','undo','redo'],
+                        preview:options(),input:md=>{
+                            // Vditor already serialized the IR for this callback.
+                            if(!p.busy&&p.editing)mark(p,md===p.baseline?p.initial:md);
+                        },
+                        after:()=>{clearTimeout(timeout);resolve()}});
+                });
+            }
+            p.editor.setTheme(editorStyle(),contentStyle(),codeStyle());
+            if(p.rendered!==p.version)resetEditor(p);
+        }else await preview(p);
+        p.editing=editing;
+        updateModes(p);
+        const t=scroller(p);
+        if(editing)t.focus({preventScroll:true});
+        keepPosition(p,t,ratio);
+        mark(p);
+    }catch(err){p.read.hidden=false;p.edit.hidden=true;fail(err)}
+    finally{p.busy=false;p.toggle.inert=false}
+}
+function resetEditor(p){
+    p.rendered=p.version;p.initial=p.text;
+    p.editor.setValue(p.text,true);
+    p.baseline=p.editor.getValue();
+}
+// Pane-local history stores changed text only. Rendered SVG and floating UI never enter a patch.
+function checkpoint(p,md=value(p)){
+    const h=p.history;
+    if(!h||h.text===md)return;
+    const old=h.text;
+    let i=0,end=0;
+    while(i<old.length&&i<md.length&&old[i]===md[i])i++;
+    while(end<old.length-i&&end<md.length-i&&old[old.length-1-end]===md[md.length-1-end])end++;
+    h.past.push({i,removed:old.slice(i,old.length-end),added:md.slice(i,md.length-end),scroll:scroller(p).scrollTop});
+    if(h.past.length>100)h.past.shift();
+    h.next.length=0;h.text=md;
+}
+function travel(p,forward){
+    checkpoint(p);
+    const h=p.history,src=forward?h.next:h.past,dst=forward?h.past:h.next;
+    const step=src.pop();if(!step)return;
+    dst.push(step);
+    const [remove,add]=forward?[step.removed,step.added]:[step.added,step.removed];
+    const text=h.text.slice(0,step.i)+add+h.text.slice(step.i+remove.length);
+    h.text=text;
+    const span=forward?step.after:step.before,local=step.local;
+    const block=local&&scroller(p).children[local.index];
+    if(!block?.matches('p')||!patchParagraph(p,block,forward?local.next:local.old,span,step.y)||value(p)!==text)
+        renderCommand(p,text,step.scroll,local?null:span,step.y);
+    dirty(p,text!==p.saved);
+}
+function selectionRange(p){
+    const s=getSelection(),a=scroller(p);
+    if(!s.rangeCount||!a.contains(s.getRangeAt(0).commonAncestorContainer)){
+        const remembered=p.lastRange;
+        if(remembered&&a.contains(remembered.commonAncestorContainer)&&remembered.commonAncestorContainer!==a){
+            setSelection(p,remembered.cloneRange());
+        }else{
+            const frame=a.getBoundingClientRect();
+            const block=Array.from(a.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,th')).find(el=>{
+                const rect=el.getBoundingClientRect();
+                return rect.bottom>frame.top&&rect.top<frame.bottom;
+            });
+            caret(p,block||a,!!block);
+        }
+    }
+    return s.getRangeAt(0).cloneRange();
+}
+function pathFrom(top,node){
+    const path=[];
+    while(node!==top&&node.parentNode){
+        path.unshift(Array.prototype.indexOf.call(node.parentNode.childNodes,node));
+        node=node.parentNode;
+    }
+    return path;
+}
+const resolvePath=(root,path)=>path.reduce((el,i)=>el?.childNodes[i],root);
+function setSelection(p,r){
+    scroller(p).focus({preventScroll:true});
+    const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
+// Insert temporary selection boundaries in a detached IR clone for lossless Markdown offsets.
+function markedRange(p,r,a=scroller(p)){
+    const copy=a.cloneNode(true);
+    const range=document.createRange();
+    range.setStart(resolvePath(copy,pathFrom(a,r.startContainer)),r.startOffset);
+    range.setEnd(resolvePath(copy,pathFrom(a,r.endContainer)),r.endOffset);
+    const left='\uE001',right='\uE002';
+    const tail=range.cloneRange();tail.collapse(false);tail.insertNode(document.createTextNode(right));
+    range.collapse(true);range.insertNode(document.createTextNode(left));
+    const md=p.editor.vditor.lute.VditorIRDOM2Md(a===scroller(p)?copy.innerHTML:copy.outerHTML);
+    const start=md.indexOf(left),end=md.lastIndexOf(right);
+    if(start<0||end<start||start!==md.lastIndexOf(left)||end!==md.indexOf(right))return null;
+    return [md.slice(0,start),md.slice(start+1,end),md.slice(end+1)];
+}
+function renderCommand(p,md,scroll,span,y){
+    p.stopRestore?.();
+    p.initial=md;p.editor.setValue(md,true);p.baseline=p.editor.getValue();
+    const a=scroller(p);a.focus({preventScroll:true});a.scrollTop=scroll;
+    if(span)restoreSpan(p,md,span,y);
+}
+// Reparse only independent text paragraphs. Never replace unrelated live previews.
+function patchParagraph(p,block,md,span,y){
+    const t=document.createElement('template');
+    t.innerHTML=p.editor.vditor.lute.Md2VditorIRDOM(md);
+    const next=t.content.firstElementChild;
+    if(t.content.childElementCount!==1||!next?.matches('p')||next.querySelector('.vditor-ir__preview,img'))return false;
+    p.stopRestore?.();
+    block.replaceWith(next);
+    restoreSpan(p,md,span,y,next);
+    return true;
+}
+function restoreSpan(p,md,span,y,paragraph){
+    const a=scroller(p);
+    const [start,len]=span;
+    // Find the source position in an off-screen parse, then select the corresponding live text.
+    const t=document.createElement('template'),flag='\uE003';
+    t.innerHTML=p.editor.vditor.lute.Md2VditorIRDOM(md.slice(0,start)+flag+md.slice(start));
+    const walker=document.createTreeWalker(t.content,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+        const n=walker.currentNode,offset=n.data.indexOf(flag);
+        if(offset<0||n.parentElement?.closest('.vditor-ir__preview'))continue;
+        const node=paragraph?resolvePath(paragraph,pathFrom(t.content.firstElementChild,n)):resolvePath(a,pathFrom(t.content,n));
+        if(node?.nodeType!==3)continue;
+        const expand=node.parentElement.closest('[data-type="inline-node"],div[data-type="math-block"],[data-type="code-block"]');
+        expand?.classList.add('vditor-ir__node--expand');
+        const range=document.createRange();
+        range.setStart(node,Math.min(offset,node.length));range.setEnd(node,Math.min(node.length,offset+len));
+        setSelection(p,range);
+        // setValue rebuilds the whole IR. Tables, images and diagrams above the
+        // selection may change height after this frame. Anchor the text, not its parent.
+        if(Number.isFinite(y)){
+            const align=()=>{
+                if(!a.contains(node))return;
+                const rect=range.getClientRects()[0];
+                if(!rect?.height)return;
+                const delta=rect.top-a.getBoundingClientRect().top-y;
+                if(Math.abs(delta)>=0.75)a.scrollTop+=delta;
+            };
+            if(paragraph)align();else keepPosition(p,a,null,align);
+        }
+        break;
+    }
+}
+function formatRange(p,id,r,table,full=false){
+    const area=scroller(p);
+    if(!area.contains(r.commonAncestorContainer))return;
+    const block=element(r.commonAncestorContainer)?.closest('p');
+    const local=!full&&block?.parentElement===area&&['bold','italic','strike','inline'].includes(id)
+        &&block.textContent.length<4096&&!block.querySelector('img,a,br,.vditor-ir__preview,[data-type="a"],[data-type="link-ref"]');
+    const parts=markedRange(p,r,local?block:area);
+    if(!parts){fail('请将光标移到可编辑的正文中。');return}
+    let [before,selected,after]=parts;
+    const scroll=area.scrollTop;
+    const original=[before.length,selected.length];
+    const rect=r.getClientRects()[0],frame=area.getBoundingClientRect();
+    const y=rect?.height&&rect.bottom>=frame.top&&rect.top<=frame.bottom?rect.top-frame.top:undefined;
+    const inline={bold:['**','加粗文本'],italic:['*','斜体文本'],strike:['~~','删除文本'],inline:['`','code'],formula:['$','x^2']};
+    let md,span;
+    if(inline[id]){
+        if(selected.includes('\n')){fail('请在同一段内选择行内样式。');return}
+        const [marker,word]=inline[id];
+        if(selected.trim()){
+            before+=selected.match(/^\s*/)[0];
+            after=selected.match(/\s*$/)[0]+after;
+            selected=selected.trim();
+        }
+        const content=selected||word;
+        const match=before.endsWith(marker)&&after.startsWith(marker);
+        const unwrap=selected&&match&&!(id==='italic'&&before.endsWith('**')&&!before.endsWith('***'));
+        if(unwrap){before=before.slice(0,-marker.length);after=after.slice(marker.length)}
+        const symbol=unwrap?'':marker;
+        md=before+symbol+content+symbol+after;
+        span=[before.length+symbol.length,content.length];
+    }else if(/^(h[0-6]|list|ordered|task|quote)$/.test(id)){
+        const i=before.lastIndexOf('\n')+1;
+        const end=after.indexOf('\n');
+        const line=before.slice(i)+selected+(end<0?after:after.slice(0,end));
+        const prefix=({list:'- ',ordered:'1. ',task:'- [ ] ',quote:'> '})[id]||
+            (id==='h0'?'':'#'.repeat(Number(id[1]))+' ');
+        const lines=line.split('\n').map((line,index)=>{
+            const old=line.match(/^ *(?:#{1,6} |[-+*] (?:\[[ xX]\] )?|\d+\. |> )/)?.[0]||'';
+            const next=id==='ordered'?(index+1)+'. ':prefix;
+            return (old===next?'':next)+line.slice(old.length);
+        });
+        let placeholder='';
+        if(!line.trim()&&prefix){
+            placeholder=id.startsWith('h')?'标题':id==='quote'?'引用内容':id==='task'?'待办事项':'列表项';
+            lines[0]=prefix+placeholder;
+        }
+        md=before.slice(0,i)+lines.join('\n')+(end<0?'':after.slice(end));
+        span=[i+lines[0].length-placeholder.length,placeholder.length];
+    }else{
+        const templates={
+            rule:['---',''],fence:['```\n'+(selected||'code')+'\n```',selected||'code'],
+            equation:['$$\n'+(selected||'x^2 + y^2 = z^2')+'\n$$',selected||'x^2 + y^2 = z^2'],
+            mermaid:['```mermaid\nflowchart LR\n    A[开始] --> B[结束]\n```','开始'],
+            table:[table,'表头 1']
+        };
+        const [block,word]=templates[id];
+        if(['rule','table','mermaid'].includes(id))after=selected+after;
+        const lead=before.replace(/\n+$/,'');
+        const head=lead?lead+'\n\n':'';
+        md=head+block+'\n\n'+after.replace(/^\n+/,'');
+        span=[head.length+block.indexOf(word),word.length];
+    }
+    checkpoint(p);
+    const previous=p.history.past.at(-1);
+    let patch;
+    if(local){
+        patch={index:Array.prototype.indexOf.call(area.children,block),old:parts.join(''),next:md};
+        if(!patchParagraph(p,block,md,span,y))return formatRange(p,id,r,table,true);
+    }else renderCommand(p,md,scroll,span,y);
+    if(id==='table'){
+        const header=element(getSelection().anchorNode)?.closest('th');
+        if(header)showTable(p,header);
+    }
+    if(local)mark(p);else mark(p,md);
+    const step=p.history.past.at(-1);
+    if(step&&step!==previous)Object.assign(step,{before:original,after:span,scroll,y,local:patch});
+}
+const commands={
+    picture:['插入图片','/img','![]()','M2 2H16V16H2ZM2 13L7 8L10 11L13 8L16 11M11 5H12V6H11Z'],
+    callout:['提示块','/note','> [!NOTE]','M2 2H16V13H7L3 16V13H2ZM9 5V8M9 10V11'],
+    heading:['标题与正文','Ctrl+Alt+1…4','# 标题','M3 3V15M11 3V15M3 9H11M14 8L16 10L18 8'],
+    bold:['加粗','Ctrl+B','**加粗文本**','M5 3H10A3 3 0 0 1 10 9H5ZM5 9H11A3 3 0 0 1 11 15H5Z'],
+    italic:['斜体','Ctrl+I','*斜体文本*','M8 3H15M3 15H10M11.5 3L6.5 15'],
+    strike:['删除线','Ctrl+Shift+X','~~删除文本~~','M14 5C14 1 4 1 5 6L6 7M12 11C16 14 8 18 4 14M2 9H16'],
+    inline:['行内代码','Ctrl+`','`code`','M5 5L1 9L5 13M13 5L17 9L13 13M11 3L7 15'],
+    list:['无序列表','Ctrl+Shift+8','- 列表项','M2 4H3M2 9H3M2 14H3M7 4H16M7 9H16M7 14H16'],
+    ordered:['有序列表','Ctrl+Shift+7','1. 列表项','M2 3L3 2V7M2 10Q6 9 2 15H5M8 5H16M8 13H16'],
+    task:['待办清单','Ctrl+Shift+9','- [ ] 待办事项','M14 9V15H3V4H10M6 8L9 11L16 3'],
+    quote:['引用块','Ctrl+Shift+Q','> 引用','M3 9H7V14H2V9Q2 5 6 4M12 9H16V14H11V9Q11 5 15 4'],
+    rule:['分隔线','Ctrl+Shift+H','---','M2 9H16M5 4H13M5 14H13'],
+    table:['插入表格','Ctrl+Alt+T','| 表头 |','M2 3H16V15H2ZM2 7H16M2 11H16M7 3V15'],
+    link:['插入或修改链接','Ctrl+K','[文字](地址)','M8 6L11 3A3 3 0 0 1 15 7L12 10M10 12L7 15A3 3 0 0 1 3 11L6 8M6 12L12 6'],
+    fence:['代码块','Ctrl+Shift+C','```代码```','M2 2H16V16H2ZM5 6L8 9L5 12M10 12H13'],
+    math:['数学公式','Ctrl+M / Ctrl+Shift+M','$…$ / $$…$$','M12 3Q9 1 8 5L6 13Q5 17 2 15M4 7H11M13 8L15 10L17 8'],
+    mermaid:['Mermaid 图表','Ctrl+Alt+M','```mermaid','M6 2H12V6H6ZM2 12H7V16H2ZM11 12H16V16H11ZM9 6V9M4 12V9H14V12'],
+    undo:['撤销','Ctrl+Z','还原上一步','M6 3L2 7L6 11M3 7H11C17 7 17 15 11 15H8'],
+    redo:['重做','Ctrl+Y','恢复上一步','M12 3L16 7L12 11M15 7H7C1 7 1 15 7 15H10'],
+    formula:['行内公式','Ctrl+M','$x^2$'],equation:['块级公式','Ctrl+Shift+M','$$…$$'],
+    more:['更多格式','Alt+F','显示其他编辑命令','M3 9h.5M9 9h.5M15 9h.5']
+};
+for(let i=0;i<=4;i++)commands['h'+i]=[i?'H'+i+' 标题':'正文','Ctrl+Alt+'+i,i?'#'.repeat(i)+' 标题':'普通段落'];
+const groups=[['heading'],['bold','italic','strike','inline'],['list','ordered','task','quote','rule'],['table','link','picture','callout','fence','math','mermaid'],['undo','redo']];
+function commandButton(p,id,menu=false){
+    const [name,key,syntax,path]=commands[id],b=document.createElement('button');
+    b.type='button';b.dataset.cmd=id;b.title=name+'  ·  '+key+'  ·  '+syntax;b.setAttribute('aria-label',name);
+    if(path)b.innerHTML='<svg class="ui-icon" width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path d="'+path+'"/></svg>';
+    if(menu){
+        b.append(name);
+        const k=document.createElement('kbd');k.textContent=key;b.append(k);
+    }
+    b.onmousedown=e=>e.preventDefault();
+    b.onclick=()=>runCommand(p,id,b);
+    return b;
+}
+function toolbar(p){
+    const bar=p.format;
+    groups.forEach((group,i)=>{
+        if(i){const sep=document.createElement('span');sep.className='divider';bar.append(sep)}
+        group.forEach(id=>bar.append(commandButton(p,id)));
+    });
+    bar.append(commandButton(p,'more'));
+    function resize(){
+        if(!bar.clientWidth)return;
+        const all=[...bar.children],more=all.pop();
+        for(const el of all)el.hidden=false;
+        more.hidden=true;p.overflow=[];
+        if(bar.scrollWidth<=bar.clientWidth)return;
+        more.hidden=false;
+        while(all.length&&(bar.scrollWidth>bar.clientWidth||!all.at(-1).dataset.cmd)){
+            const el=all.pop();el.hidden=true;
+            if(el.dataset.cmd)p.overflow.unshift(el.dataset.cmd);
+        }
+    }
+    new ResizeObserver(resize).observe(bar);
+}
+function below(box,btn){
+    const r=btn.getBoundingClientRect();
+    position(box,{left:r.left,top:0,bottom:r.bottom});
+}
+function optionsMenu(p,btn,ids){
+    const box=barFor(btn,'menu');box.classList.add('formatMenu');
+    for(const id of ids)box.append(commandButton(p,id,true));
+    below(box,btn);
+}
+function runCommand(p,id,button){
+    if(!p.editing||p.busy||main.inert)return;
+    const trigger=button?.closest('.format')?button:p.format.querySelector('[data-cmd="'+id+'"]:not([hidden])')||p.format.lastElementChild;
+    dismiss();
+    if(id==='more')return optionsMenu(p,trigger,p.overflow.length?p.overflow:groups.flat());
+    if(id==='picture'||id==='callout')return p.insert(id);
+    if(id==='heading')return optionsMenu(p,trigger,['h1','h2','h3','h4','h0']);
+    if(id==='math')return optionsMenu(p,trigger,['formula','equation']);
+    if(id==='undo'||id==='redo')return travel(p,id==='redo');
+    const r=selectionRange(p);
+    if(id==='link')return linkShortcut(p);
+    if(id==='table')return tablePicker(p,r,trigger);
+    formatRange(p,id,r);
+}
+function formatShortcut(p,e){
+    if(!p?.editing||main.inert||viewer||e.isComposing||e.target.closest('input,textarea,form'))return;
+    if(e.altKey&&!e.ctrlKey&&e.code==='KeyF'){e.preventDefault();runCommand(p,'more');return}
+    if(!(e.ctrlKey||e.metaKey))return;
+    const key=(e.altKey?'Ctrl+Alt+':e.shiftKey?'Ctrl+Shift+':'Ctrl+')+
+        (e.code==='Backquote'?'`':e.code?.replace(/^(Digit|Key)/,'')||e.key.toUpperCase());
+    const id=Object.keys(commands).find(k=>commands[k][1]===key);
+    if(!id)return;
+    e.preventDefault();e.stopImmediatePropagation();runCommand(p,id);
+}
+function create(n){
+    const root=document.createElement('section');
+    root.innerHTML=`
+        <header>
+            <svg class="ui-icon" width="15" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 2.5Q3 1 4.5 1H9l4 4v8.5Q13 15 11.5 15h-7Q3 15 3 13.5zM9 1v4h4M6 9h4m-4 3h3"/>
+            </svg>
+            <svg class="ui-icon grip" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+                <path d="M3 3h.4M8 3h.4M3 8h.4M8 8h.4M3 13h.4M8 13h.4"/>
+            </svg>
+            <b></b><i hidden title="未保存"></i>
+            <div class="modes" hidden role="group" aria-label="文档模式">
+                <button aria-pressed="true" aria-label="纯阅读" title="纯阅读 (Ctrl+E)">
+                    <svg class="ui-icon" width="15" height="15" viewBox="0 0 18 18"><path d="M1 3Q5 2 9 4Q13 2 17 3V15Q13 14 9 16Q5 14 1 15ZM9 4V16"/></svg><span>纯阅读</span>
+                </button>
+                <button aria-pressed="false" aria-label="即时编辑" title="即时编辑 (Ctrl+E)">
+                    <svg class="ui-icon" width="15" height="15" viewBox="0 0 18 18"><path d="M2 16L3 12L13 2Q14 1 15 2L16 3Q17 4 16 5L6 15ZM11 4L14 7"/></svg><span>即时编辑</span>
+                </button>
+            </div>
+            <button class="close" hidden title="关闭当前窗口" aria-label="关闭当前窗口"><svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16"><path d="M3 3L13 13M13 3L3 13"/></svg></button>
+        </header><div class="dropHint" hidden></div>
+        <div class="format" role="toolbar" aria-label="Markdown 格式" hidden></div>
+        <div class="empty">
+            <svg class="dashes" aria-hidden="true"><rect x="1" y="1" width="100%" height="100%" style="width:calc(100% - 2px);height:calc(100% - 2px)"/></svg>
+            <svg class="ui-icon" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M22 43H11a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4h16l10 10v7M27 5v8q0 2 2 2h8M14 21h13M14 27h8M14 33h6"/>
+                <path d="M35 43V27m-6 6 6-6 6 6"/>
+            </svg>
+            <strong>打开<span> Markdown </span>文件</strong>
+            <p>将 .md 文件拖到这里<span>，或从历史记录中选择</span></p>
+            <button>打开文件 <kbd>Ctrl+O</kbd></button>
+        </div>
+        <div class="read" hidden></div><div class="edit" hidden id="editor${n}"></div>`;
+    main.append(root);
+    const q=s=>root.querySelector(s);
+    const p=panes[n]={n,root,base:'https://pane'+n+'.local/',read:q('.read'),edit:q('.edit'),
+        empty:q('.empty'),title:q('header b'),dot:q('header i'),toggle:q('.modes'),close:q('.close'),text:'',saved:'',editing:false};
+    p.title.textContent='窗口 '+n;
+    root.onpointerdown=()=>{if(n!==active)select(n)};
+    root.addEventListener('wheel',()=>{if(sync&&n!==active)select(n)},{passive:true});
+    root.onfocusin=()=>{if(!root.hidden&&n!==active)select(n)};
+    root.addEventListener('scroll',e=>scroll(p,e),true);
+    p.edit.addEventListener('input',()=>{if(p.editing&&!p.busy)dirty(p,true)},true);
+    q('.empty button').onclick=()=>send('open',n);
+    p.toggle.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>mode(p,!!i));
+    p.close.onclick=()=>send('close',n);
+    p.format=q('.format');toolbar(p);
+    moveHandle(p,q('header'));
+    bindEditing(p);
+    new MutationObserver(records=>{
+        for(const r of records){
+            if(r.type==='attributes') images(p,r.target);
+            else r.addedNodes.forEach(node=>{images(p,node);enhance(p,node)});
+        }
+    }).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+    const hint=q('.dropHint');
+    function landing(e){
+        const box=root.getBoundingClientRect(),x=(e.clientX-box.left)/box.width;
+        return !p.loaded||count===3?0:x<.23?-1:x>.77?1:0;
+    }
+    root.addEventListener('dragover',e=>{
+        if(!e.dataTransfer.types.includes('Files')||p.imageDrag?.(e))return;
+        e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';
+        const side=landing(e);
+        hint.hidden=false;hint.dataset.side=side;
+        hint.textContent=side<0?'左侧分屏':side>0?'右侧分屏':!p.loaded?'打开文件':
+            count===3?'已达三窗上限 · 替换当前文档':'替换当前文档';
+    },true);
+    root.addEventListener('dragleave',e=>{
+        if(!root.contains(e.relatedTarget))hint.hidden=true;
+    },true);
+    root.addEventListener('drop',e=>{
+        hint.hidden=true;
+        if(!e.dataTransfer.files.length||p.imageDrag?.(e))return;
+        e.preventDefault();e.stopPropagation();
+        host.postMessageWithAdditionalObjects({type:'drop',pane:n,side:landing(e)},Array.from(e.dataTransfer.files));
+    },true);
+    if(n<3)separator(n);
+}
+async function startWriting(p){
+    const version=p.version;
+    await mode(p,true);
+    if(!p.editing||p.version!==version||active!==p.n)return;
+    const a=scroller(p);
+    p.stopRestore?.();
+    caret(p,a.querySelector('h1,p')||a,true);
+    a.scrollTop=0;
+}
+function load(p,text,anchor){
+    p.lastRange=null;
+    text=text.replace(/\r\n?/g,'\n');
+    p.stopRestore?.();dismiss();closeViewer();p.loaded=true;
+    p.history={text,past:[],next:[]};p.version=++version;
+    p.text=p.saved=text; dirty(p,false);
+    p.empty.hidden=true;
+    p.toggle.hidden=p.close.hidden=false;
+    if(p.editing)resetEditor(p);
+    else{p.read.hidden=false;preview(p).then(()=>{if(anchor)anchorTo(p,anchor)})}
+}
+// Transient UI stays outside the editable DOM and its Markdown serializer.
+let floater=null, viewer=null, currentBlock=null;
+const tooltip=document.createElement('div');
+tooltip.className='linkHint';tooltip.hidden=true;document.body.append(tooltip);
+const element=node=>node?.nodeType===1?node:node?.parentElement;
+const linkSelector='a[href],[data-type="a"],[data-type="link-ref"]';
+function dismiss(){
+    hideAfter();
+    tooltip.hidden=true;
+    floater?.cell?.removeAttribute('data-cell');
+    floater?.remove();floater=null;
+}
+function position(box,rect){
+    const top=rect.top-box.offsetHeight-7;
+    box.style.left=Math.max(6,Math.min(rect.left,innerWidth-box.offsetWidth-7))+'px';
+    box.style.top=Math.max(6,Math.min(top>4?top:rect.bottom+7,innerHeight-box.offsetHeight-6))+'px';
+}
+function barFor(target,kind){
+    dismiss();
+    const box=document.createElement('div');
+    box.className='float';box.kind=kind;box.target=target;floater=box;
+    box.onpointerdown=e=>{if(!e.target.matches('input'))e.preventDefault()};
+    box.add=(label,action,title=label)=>{
+        const b=document.createElement('button');
+        b.type='button';b.textContent=label;b.title=title;b.setAttribute('aria-label',title);
+        b.onclick=action;box.append(b);return b;
+    };
+    box.line=()=>{const line=document.createElement('span');line.className='divider';box.append(line)};
+    document.body.append(box);
+    return box;
+}
+document.addEventListener('pointerdown',e=>{
+    if(floater&&!floater.contains(e.target)&&!floater.target?.contains(e.target))dismiss();
+},true);
+window.addEventListener('resize',dismiss);
+function keepPosition(p,area,ratio,restore){
+    p.stopRestore?.();
+    const apply=restore||(()=>{area.scrollTop=ratio*Math.max(0,area.scrollHeight-area.clientHeight)});
+    const resize=new ResizeObserver(apply);
+    const events=['wheel','pointerdown','keydown','beforeinput','touchstart'];
+    function stop(){
+        resize.disconnect();
+        for(const name of events)p.root.removeEventListener(name,stop,true);
+        clearTimeout(timer);
+        if(p.stopRestore===stop)p.stopRestore=null;
+    }
+    const timer=setTimeout(stop,1800);
+    for(const name of events)p.root.addEventListener(name,stop,true);
+    for(const el of area.children)resize.observe(el);
+    p.stopRestore=stop;apply();
+}
+function caret(p,node,end=false){
+    const area=scroller(p);
+    area.focus({preventScroll:true});
+    const r=document.createRange();
+    r.selectNodeContents(node);r.collapse(!end);
+    const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
+function hrefOf(link){
+    if(!link)return '';
+    const url=link.getAttribute('href')||link.querySelector('.vditor-ir__marker--link')?.textContent;
+    if(url)return url.replace(/[\u200B]/g,'').trim();
+    const label=link.querySelector('.vditor-ir__link')?.textContent||link.textContent;
+    return label.trim();
+}
+function openHref(p,href){
+    dismiss();
+    if(href.startsWith('#')){if(href.length>1)anchorTo(p,href.slice(1));return}
+    if(href)send('link',p.n,{href});
+}
+function showLink(p,link){
+    if(floater?.target===link)return;
+    const box=barFor(link,'link');
+    box.add('修改地址',()=>editLink(p,link),'编辑显示文字和地址 (Ctrl+K)').className='apply';
+    box.add('打开',()=>openHref(p,hrefOf(link)),'打开链接 (Ctrl + 点击)');
+    box.add('复制地址',()=>{send('copy',p.n,{text:hrefOf(link)});dismiss()});
+    box.line();
+    box.add('取消链接',()=>{
+        const text=document.createTextNode(linkLabel(link));
+        link.replaceWith(text);dismiss();caret(p,text,true);mark(p);
+    });
+    position(box,link.getBoundingClientRect());
+}
+function linkLabel(link){return (link.querySelector('.vditor-ir__link')||link).textContent.replace(/\u200B/g,'')}
+function linkShortcut(p){
+    const s=getSelection();
+    const area=scroller(p);
+    selectionRange(p);
+    if(element(s.anchorNode)?.closest('td,th,[data-block]')!==element(s.focusNode)?.closest('td,th,[data-block]')){
+        fail('请在同一个段落或单元格内选择链接文字。');return;
+    }
+    const link=element(s.anchorNode)?.closest(linkSelector);
+    editLink(p,link,s.getRangeAt(0).cloneRange());
+}
+function editLink(p,link,range){
+    const rect=link?link.getBoundingClientRect():range.getBoundingClientRect();
+    const target=link||element(range.startContainer);
+    const box=barFor(target,'form');
+    box.pane=p.n;
+    box.innerHTML=`<form class="linkForm">
+        <strong>${link?'编辑链接':'插入链接'}</strong>
+        <label>显示文字<input placeholder="文档中显示的内容" autocomplete="off"></label>
+        <label>链接地址<input required placeholder="https://… 或 ./笔记.md" autocomplete="off" spellcheck="false"></label>
+        <small>修改地址不会改变显示文字。相对路径以当前文档所在目录为准。</small>
+        <div class="actions"><button type="button" class="pick">选择本地文件…</button>
+        <button type="button" class="cancel">取消</button><button class="apply" type="submit">应用链接 ↵</button></div>
+    </form>`;
+    const [label,url]=box.querySelectorAll('input');
+    label.value=link?linkLabel(link):range.toString();
+    url.value=hrefOf(link).replaceAll('%20',' ');
+    box.querySelector('.cancel').onclick=dismiss;
+    box.querySelector('.pick').onclick=()=>send('pickLink',p.n);
+    box.picked=href=>{
+        url.value=decodeURI(href);url.setCustomValidity('');url.focus();url.select();
+        if(!label.value.trim())label.value=url.value.split('/').at(-1);
+    };
+    position(box,rect.width||rect.height?rect:target.getBoundingClientRect());
+    const input=label.value?url:label;input.focus();input.select();
+    url.oninput=()=>url.setCustomValidity('');
+    box.querySelector('form').onsubmit=e=>{
+        e.preventDefault();
+        const href=url.value.trim().replaceAll('\\','/').replaceAll(' ','%20').replaceAll('(','%28').replaceAll(')','%29');
+        if(!href)return;
+        const name=(label.value.trim()||href).replace(/([\\[\]])/g,'\\$1');
+        const tmp=document.createElement('template');
+        tmp.innerHTML=p.editor.vditor.lute.Md2VditorIRDOM('['+name+']('+href+')');
+        const node=tmp.content.querySelector('[data-type="a"]');
+        if(!node){url.setCustomValidity('请检查链接地址');url.reportValidity();return}
+        checkpoint(p);
+        if(link)link.replaceWith(node);
+        else{range.deleteContents();range.insertNode(node)}
+        dismiss();caret(p,node.querySelector('.vditor-ir__link')||node,true);mark(p);showLink(p,node);
+    };
+}
+function tablePicker(p,range,trigger){
+    const box=barFor(trigger,'picker');
+    box.innerHTML=`<form class="gridPicker">
+        <div><strong>插入表格</strong><output aria-live="polite"></output></div>
+        <div class="cells" aria-label="选择行列数"></div>
+        <div class="dimensions">
+            <label>行 <input type="number" required min="1" max="500" value="3"></label>
+            <label>列 <input type="number" required min="1" max="100" value="4"></label>
+            <button class="apply" type="submit">插入</button>
+        </div>
+        <small>行数包含表头 · 最多 500 行、100 列</small>
+    </form>`;
+    const grid=box.querySelector('.cells'),[rows,cols]=box.querySelectorAll('input');
+    function paint(){
+        const r=rows.valueAsNumber,c=cols.valueAsNumber;
+        box.querySelector('output').textContent=rows.validity.valid&&cols.validity.valid?r+' 行 × '+c+' 列':'请输入有效尺寸';
+        [...grid.children].forEach((cell,i)=>cell.classList.toggle('paint',Math.floor(i/8)<r&&i%8<c));
+    }
+    function insert(){
+        if(!box.querySelector('form').reportValidity())return;
+        const r=rows.valueAsNumber,c=cols.valueAsNumber;
+        const line=fn=>'| '+Array.from({length:c},(_,i)=>fn(i)).join(' | ')+' |';
+        const table=[line(i=>'表头 '+(i+1)),line(()=>'---'),...Array(r-1).fill(line(()=>''))].join('\n');
+        dismiss();setSelection(p,range);formatRange(p,'table',range,table);
+    }
+    for(let i=0;i<64;i++){
+        const cell=document.createElement('button'),r=1+Math.floor(i/8),c=1+i%8;
+        cell.type='button';cell.setAttribute('aria-label',r+' 行 × '+c+' 列');
+        cell.onpointerenter=cell.onfocus=()=>{rows.value=r;cols.value=c;paint()};
+        cell.onclick=()=>{rows.value=r;cols.value=c;insert()};grid.append(cell);
+    }
+    rows.oninput=cols.oninput=paint;
+    box.querySelector('form').onsubmit=e=>{e.preventDefault();insert()};
+    paint();below(box,trigger);
+}
+// Fixed-layout tables in WebView2 ignore mixed px/% widths. Measure the
+// scroller once per resize and share pure percentages across all sections.
+const columnPlans=new WeakMap();
+function fitColumns(table,width){
+    const plan=columnPlans.get(table);
+    if(!plan||plan.width===width)return;
+    plan.width=width;
+    const {base,weight,sum,total,minimum,limits}=plan;
+    const available=Math.max(width,minimum);
+    const widths=base.map((preferred,i)=>{
+        const pixels=available<sum
+            ?limits[i]+(preferred-limits[i])*(available-minimum)/(sum-minimum)
+            :preferred+(available-sum)*weight[i]/total;
+        return 100*pixels/available+'%';
+    });
+    for(const section of table.children){
+        const row=section.rows?.[0];
+        if(!row||row.cells.length!==widths.length)continue;
+        for(const cell of row.cells)cell.style.width=widths[cell.cellIndex];
+    }
+}
+const tableResize=new ResizeObserver(entries=>{
+    for(const entry of entries)fitColumns(entry.target,Math.round(entry.contentRect.width));
+});
+// Wait for KaTeX and its fonts before reserving space. Batch all formulas
+// in a table so measuring them never forces a synchronous layout per cell.
+const formulaWidths=new WeakMap();
+const mathResize=new ResizeObserver(entries=>{
+    const changed=new Set();
+    for(const {target,contentRect} of entries){
+        const width=Math.ceil(contentRect.width);
+        if(!width||formulaWidths.get(target)===width)continue;
+        formulaWidths.set(target,width);
+        const table=target.closest('table');
+        if(table)changed.add(table);
+    }
+    changed.forEach(sizeTable);
+});
+function cellLength(cell){
+    // Count visible text only. Formatting markers and formula source are a
+    // second copy in instant editing, and must not widen the column on focus.
+    let units=0;
+    const count=text=>{
+        for(const ch of text){
+            if(ch!=='\u200b')units+=ch.codePointAt(0)>255?1:.55;
+            if(units>=80)break;
+        }
+    };
+    if(!cell.querySelector('.vditor-ir__marker'))count(cell.textContent);
+    else{
+        const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
+        while(units<80&&walker.nextNode()){
+            const node=walker.currentNode;
+            if(!node.parentElement.closest('.vditor-ir__marker'))count(node.data);
+        }
+    }
+    return Math.min(units,80);
+}
+function sizeTable(table){
+    const n=table.rows[0]?.cells.length;
+    if(!n)return;
+    const mode=document.documentElement.dataset.tables, equal=mode==='Equal';
+    const floor=({Compact:60,Wide:116,Equal:96})[mode]||80;
+    const lengths=Array(n).fill(0);
+    if(!equal)for(const row of table.rows){
+        for(const cell of row.cells){
+            const i=cell.cellIndex;
+            if(i>=n||lengths[i]>=80)continue;
+            lengths[i]=Math.max(lengths[i],cellLength(cell)/cell.colSpan);
+        }
+    }
+    const limits=Array(n).fill(floor);
+    const padding=mode==='Wide'?34:mode==='Compact'?16:24;
+    for(const math of table.querySelectorAll('.katex-html')){
+        const cell=math.closest('td,th');
+        if(!cell||cell.closest('table')!==table||cell.cellIndex>=n)continue;
+        mathResize.observe(math);
+        const needed=Math.min(320,(formulaWidths.get(math)||0)+padding);
+        limits[cell.cellIndex]=Math.max(limits[cell.cellIndex],needed);
+    }
+    if(equal)limits.fill(Math.max(...limits));
+    const minimum=limits.reduce((a,b)=>a+b);
+    const base=lengths.map((len,i)=>Math.max(limits[i],floor+Math.min(118,Math.max(0,Math.round(appearance.layout.Size*len)-55))));
+    const weight=lengths.map(len=>1+Math.max(0,len-10)/7);
+    const sum=base.reduce((a,b)=>a+b),total=weight.reduce((a,b)=>a+b);
+    table.style.setProperty('--columns',minimum+'px');
+    if(!columnPlans.has(table))tableResize.observe(table);
+    const width=columnPlans.get(table)?.width;
+    columnPlans.set(table,{base,weight,sum,total,minimum,limits});
+    if(width!==undefined)fitColumns(table,width);
+}
+function focusCell(p,cell,end=false){
+    if(!cell)return;
+    caret(p,cell,end);cell.scrollIntoView({block:'nearest',inline:'nearest'});
+    showTable(p,cell);
+}
+function changeTable(p,cell,op){
+    checkpoint(p);
+    const table=cell.closest('table'),r=cell.parentElement.rowIndex,c=cell.cellIndex;
+    let row=r,col=c;
+    const cols=table.rows[0].cells.length;
+    const empty=tag=>{const el=document.createElement(tag);el.append(document.createElement('br'));return el};
+    function removeTable(){
+        const line=document.createElement('p');line.dataset.block='0';line.append(document.createElement('br'));
+        table.replaceWith(line);dismiss();caret(p,line);mark(p);
+    }
+    if(op==='above'||op==='below'){
+        row=r+(op==='below'?1:0);
+        const tr=table.insertRow(Math.max(1,row));
+        if(tr.parentElement===table.tHead)(table.tBodies[0]||table.createTBody()).prepend(tr);
+        for(const th of table.rows[0].cells){
+            const td=empty('td');
+            if(th.align)td.align=th.align;
+            tr.append(td);
+        }
+        if(row===0)for(let i=0;i<cols;i++){
+            const th=table.rows[0].cells[i];
+            tr.cells[i].replaceChildren(...th.childNodes);th.append(document.createElement('br'));
+        }
+    }else if(op==='leftCol'||op==='rightCol'){
+        col=c+(op==='rightCol'?1:0);
+        for(const tr of table.rows)tr.insertBefore(empty(tr.rowIndex===0?'th':'td'),tr.cells[col]||null);
+    }else if(op==='deleteCol'){
+        if(cols===1)return removeTable();
+        for(const tr of table.rows)tr.deleteCell(c);
+        col=Math.min(c,cols-2);
+    }else if(op==='deleteRow'){
+        if(table.rows.length===1)return removeTable();
+        if(r===0){
+            for(let i=0;i<cols;i++)table.rows[0].cells[i].replaceChildren(...table.rows[1].cells[i].childNodes);
+            table.deleteRow(1);
+        }else table.deleteRow(r);
+        row=Math.min(r,table.rows.length-1);
+    }else for(const tr of table.rows)tr.cells[c].setAttribute('align',op);
+    sizeTable(table);dismiss();mark(p);focusCell(p,table.rows[row].cells[col]);
+}
+function showTable(p,cell){
+    if(floater?.target===cell)return;
+    const box=barFor(cell,'table');
+    box.cell=cell;cell.setAttribute('data-cell','');
+    for(const [key,label,title] of [
+        ['above','上插行'],['below','下插行'],['leftCol','左插列'],['rightCol','右插列'],
+        ['left','左','左对齐'],['center','中','居中对齐'],['right','右','右对齐'],
+        ['deleteRow','删行'],['deleteCol','删列']]){
+        if(key==='left'||key==='deleteRow')box.line();
+        const b=box.add(label,()=>changeTable(p,cell,key),title);
+        if(key===cell.align)b.setAttribute('aria-pressed','true');
+    }
+    const rect=cell.getBoundingClientRect(),grid=cell.closest('table').getBoundingClientRect();
+    position(box,grid.top>box.offsetHeight+8?{left:rect.left,top:grid.top,bottom:grid.bottom}:rect);
+}
+function tableKey(p,e){
+    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||!['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+    const s=getSelection(),cell=element(s.anchorNode)?.closest('td,th');
+    if(!cell||!scroller(p).contains(cell))return;
+    const table=cell.closest('table'),r=cell.parentElement.rowIndex,c=cell.cellIndex;
+    let row=r,col=c;
+    if(e.key==='ArrowDown')row++;
+    else if(e.key==='ArrowUp')row--;
+    else{
+        const back=e.key==='Tab'?e.shiftKey:e.key==='ArrowLeft';
+        if(e.key!=='Tab'){
+            const edge=document.createRange();edge.selectNodeContents(cell);
+            if(back)edge.setEnd(s.anchorNode,s.anchorOffset);else edge.setStart(s.anchorNode,s.anchorOffset);
+            if(!s.isCollapsed||edge.toString().replace(/\u200B/g,''))return;
+        }
+        col+=back?-1:1;
+        if(col<0){row--;col=table.rows[0].cells.length-1}
+        else if(col>=table.rows[r].cells.length){row++;col=0}
+    }
+    e.preventDefault();e.stopImmediatePropagation();
+    if(row===table.rows.length&&e.key==='Tab'){changeTable(p,cell,'below');col=0}
+    focusCell(p,table.rows[row]?.cells[col],e.key==='ArrowLeft');
+}
+// Keep the button outside Vditor so it cannot enter Markdown, selection or undo data.
+const specialBlocks='div[data-type="math-block"],div[data-type="code-block"],table,blockquote';
+const afterButton=document.createElement('button');
+afterButton.className='afterBlock';afterButton.hidden=true;
+afterButton.title='在下方插入正文 (Ctrl+Enter) · 块内换行 (Shift+Enter)';
+afterButton.setAttribute('aria-label','在下方插入正文');
+afterButton.innerHTML='<svg class="ui-icon" width="16" height="16" viewBox="0 0 16 16"><path d="M3 3H13M8 6V14M4 10H12"/></svg>';
+document.body.append(afterButton);
+let afterTarget;
+const afterResize=new ResizeObserver(()=>{
+    if(afterTarget)offerAfter(afterTarget.p,afterTarget.block,true);
+});
+function hideAfter(){
+    if(!afterTarget)return;
+    afterResize.disconnect();
+    afterButton.hidden=true;afterTarget=null;
+}
+function offerAfter(p,block,refresh=false){
+    if(!refresh&&block&&afterTarget?.block===block)return;
+    if(!block||!p.editing||main.inert||!scroller(p).contains(block))return hideAfter();
+    const rect=block.getBoundingClientRect(),frame=scroller(p).getBoundingClientRect();
+    if(rect.bottom<frame.top+20||rect.top>frame.bottom-20||!rect.width)return hideAfter();
+    if(block!==afterTarget?.block){
+        afterResize.disconnect();
+        afterResize.observe(block);
+        afterTarget={p,block};
+    }
+    afterButton.style.left=Math.max(frame.left+1,rect.left-23)+'px';
+    afterButton.style.top=Math.min(rect.bottom-17,frame.bottom-26)+'px';
+    afterButton.hidden=false;
+}
+afterButton.onmousedown=e=>e.preventDefault();
+afterButton.onclick=()=>{
+    if(afterTarget)insertAfter(afterTarget.p,afterTarget.block);
+};
+document.addEventListener('pointerover',e=>{
+    if(afterTarget&&!afterButton.contains(e.target)&&!afterTarget.p.edit.contains(e.target))hideAfter();
+});
+window.addEventListener('resize',hideAfter);
+function insertAfter(p,block){
+    hideAfter();
+    if(!p.editing||p.busy||main.inert||!scroller(p).contains(block))return;
+    p.stopRestore?.();dismiss();
+    checkpoint(p);
+    const line=document.createElement('p');
+    line.dataset.block='0';line.append(document.createElement('br'));
+    block.after(line);
+    block.classList.remove('vditor-ir__node--expand');
+    caret(p,line);
+    line.scrollIntoView({block:'nearest',inline:'nearest'});
+    mark(p);
+}
+function blockEnter(p,e){
+    if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.altKey||e.shiftKey||!p.editing||p.busy)return;
+    const s=getSelection();
+    if(!s.rangeCount||!s.isCollapsed)return;
+    const el=element(s.anchorNode),block=el?.closest(specialBlocks);
+    if(!block||!scroller(p).contains(block)||el.closest('[contenteditable="false"]'))return;
+    if(!e.ctrlKey&&!e.metaKey){
+        const code=el.closest('pre.vditor-ir__marker--pre');
+        const cell=el.closest('td,th');
+        if(cell){
+            const last=cell.closest('table').rows;
+            const cells=last[last.length-1]?.cells;
+            if(!cells||cell!==cells[cells.length-1])return;
+        }
+        const tail=document.createRange();
+        const end=code||cell||block;
+        tail.selectNodeContents(end);
+        tail.setStart(s.anchorNode,s.anchorOffset);
+        if(tail.toString().replace(/[\s\u200b]/g,''))return;
+    }
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat)insertAfter(p,block);
+}
+function bindEditing(p){
+    let pendingTable,resizeTimer;
+    function updateTable(){
+        clearTimeout(resizeTimer);
+        if(pendingTable?.isConnected)sizeTable(pendingTable);
+        pendingTable=null;
+    }
+    p.edit.addEventListener('input',e=>{
+        const table=element(getSelection().anchorNode)?.closest('table');
+        if(pendingTable!==table)updateTable();
+        if(!table||e.isComposing)return;
+        pendingTable=table;
+        clearTimeout(resizeTimer);
+        resizeTimer=setTimeout(updateTable,450);
+    });
+    p.edit.addEventListener('keydown',e=>blockEnter(p,e),true);
+    p.edit.addEventListener('pointerover',e=>{
+        const block=e.target.closest(specialBlocks);
+        if(block)offerAfter(p,block);
+        else if(e.target!==scroller(p))hideAfter();
+    });
+    p.edit.addEventListener('keydown',e=>tableKey(p,e),true);
+    p.edit.addEventListener('mousedown',e=>{
+        if(e.target.closest('.vditor-toolbar button[data-type="link"]'))e.preventDefault();
+    },true);
+    p.edit.addEventListener('click',e=>{
+        if(!e.target.closest('.vditor-toolbar button[data-type="link"]'))return;
+        e.preventDefault();e.stopImmediatePropagation();linkShortcut(p);
+    },true);
+    p.root.addEventListener('scroll',e=>{
+        if(afterTarget?.p===p&&!afterTarget.pending){
+            const target=afterTarget;
+            target.pending=true;
+            requestAnimationFrame(()=>{
+                target.pending=false;
+                if(target===afterTarget)offerAfter(p,target.block,true);
+            });
+        }
+        if(floater&&p.root.contains(floater.target)&&['link','table'].includes(floater.kind))dismiss();
+    },true);
+    p.root.addEventListener('mouseover',e=>{
+        const link=e.target.closest(linkSelector);
+        if(!p.editing||!link)return;
+        tooltip.textContent=(navigator.platform.includes('Mac')?'⌘':'Ctrl')+' + 点击打开';
+        tooltip.hidden=false;
+        const rect=link.getBoundingClientRect();
+        position(tooltip,{left:rect.left,top:0,bottom:rect.bottom});
+    });
+    p.root.addEventListener('mouseout',()=>tooltip.hidden=true);
+    p.root.addEventListener('click',e=>{
+        const link=e.target.closest(linkSelector);
+        if(!link||link.closest('.vditor-toolbar,.chart'))return;
+        e.preventDefault();
+        if(!p.editing||e.ctrlKey||e.metaKey){
+            e.stopImmediatePropagation();openHref(p,hrefOf(link));
+        }else{
+            if(!link.contains(getSelection().anchorNode))caret(p,link.querySelector('.vditor-ir__link')||link,true);
+            showLink(p,link);
+        }
+    },true);
+}
+document.addEventListener('selectionchange',()=>{
+    const p=panes[active],el=element(getSelection().anchorNode);
+    if(!p?.editing||['form','menu','picker'].includes(floater?.kind)||!el||!scroller(p).contains(el))return;
+    const selected=getSelection();
+    if(selected.rangeCount&&scroller(p).contains(selected.getRangeAt(0).commonAncestorContainer))
+        p.lastRange=selected.getRangeAt(0).cloneRange();
+    const block=el.closest('[data-block]');
+    if(currentBlock!==block){
+        currentBlock?.removeAttribute('data-current');
+        currentBlock=block;
+        block?.setAttribute('data-current','');
+    }
+    const link=el.closest(linkSelector),cell=el.closest('td,th');
+    if(link)showLink(p,link);
+    else if(cell)showTable(p,cell);
+    else if(floater)dismiss();
+    if(!link)offerAfter(p,el.closest(specialBlocks));else hideAfter();
+});
+// Keep the SVG and source separate. Controls only live inside the rendered preview.
+const chartObservers=new Map();
+function closeViewer(){
+    if(!viewer)return;
+    viewer.remove();viewer=null;main.inert=false;
+}
+function diagram(p,hostNode,svg,full=false,definition=chartSources.get(svg?.id)){
+    if(!svg||hostNode.classList.contains('chart'))return;
+    const source=hostNode.closest('.vditor-ir__preview')?.parentElement.querySelector('pre.vditor-ir__marker--pre code');
+    chartSources.delete(svg.id);
+    definition??=source?.textContent;
+    hostNode.classList.add('chart');hostNode.contentEditable='false';
+    const area=document.createElement('div'),tools=document.createElement('div');
+    area.className='chartArea';tools.className='chartTools';
+    hostNode.replaceChildren(area,tools);area.append(svg);
+    let zoom=1,auto=true,width,height;
+    function bounds(){
+        if(svg.tagName==='IMG'){width=svg.naturalWidth;height=svg.naturalHeight;return}
+        // A date outside a Gantt timeline must not extend the diagram's fitted bounds.
+        const today=svg.querySelector('line.today');
+        if(today){
+            const x=today.x1.baseVal.value;
+            const limit=svg.viewBox.baseVal;
+            if(x<limit.x||x>limit.x+limit.width)today.remove();
+        }
+        const b=svg.getBBox(),v=svg.viewBox.baseVal;
+        const x=Math.min(v.x,b.x-10),y=Math.min(v.y,b.y-10);
+        width=Math.max(v.x+v.width,b.x+b.width+10)-x;
+        height=Math.max(v.y+v.height,b.y+b.height+10)-y;
+        if(width>0&&height>0)svg.setAttribute('viewBox',[x,y,width,height].join(' '));
+    }
+    const label=document.createElement('output');
+    function scale(next,cx,cy){
+        if(!width||!height||!area.clientWidth)return;
+        const rect=area.getBoundingClientRect(),old=svg.getBoundingClientRect();
+        const x=cx??rect.left+area.clientWidth/2,y=cy??rect.top+area.clientHeight/2;
+        const dx=(x-old.left)/old.width,dy=(y-old.top)/old.height;
+        auto=next==null;
+        zoom=auto?Math.min(area.clientWidth/width,(full?area.clientHeight:innerHeight*.68)/height,full?Infinity:1):
+            Math.min(Math.max(next,.01),8);
+        svg.style.width=width*zoom+'px';svg.style.height=height*zoom+'px';
+        label.textContent=Math.round(zoom*100)+'%';
+        area.scrollLeft=auto?0:dx*width*zoom-(x-rect.left);
+        area.scrollTop=auto?0:dy*height*zoom-(y-rect.top);
+    }
+    function tool(text,title,action){
+        const b=document.createElement('button');
+        b.textContent=text;b.title=title;b.setAttribute('aria-label',title);
+        b.onclick=action;tools.append(b);
+    }
+    tool('−','缩小',()=>scale(zoom/1.25));tools.append(label);
+    tool('+','放大',()=>scale(zoom*1.25));
+    tool('适应','适应窗口',()=>scale());
+    tool('1:1','重置 100%',()=>scale(1));
+    if(!full)tool('全屏','全屏查看',()=>{
+        dismiss();viewer=document.createElement('div');viewer.className='viewer';
+        viewer.setAttribute('role','dialog');viewer.setAttribute('aria-label','图表预览');
+        const close=document.createElement('button');close.textContent='关闭  Esc';close.onclick=closeViewer;
+        const stage=document.createElement('div');viewer.append(close,stage);document.body.append(viewer);
+        main.inert=true;
+        const clone=svg.cloneNode(true);stage.append(clone);diagram(p,stage,clone,true,definition);close.focus();
+    });
+    if(source&&!full)tool('源码','编辑 Mermaid 源码',()=>{
+        const block=source.closest('[data-type="code-block"]');
+        block.classList.add('vditor-ir__node--expand');caret(p,source);
+        source.scrollIntoView({block:'nearest'});
+    });
+    area.addEventListener('wheel',e=>{
+        if(!full&&!e.ctrlKey&&!e.metaKey)return;
+        e.preventDefault();e.stopPropagation();scale(zoom*Math.exp(-e.deltaY*.002),e.clientX,e.clientY);
+    },{passive:false});
+    for(const event of ['mousedown','click','dblclick'])hostNode.addEventListener(event,e=>{
+        if(!e.target.closest('button'))e.preventDefault();e.stopPropagation();
+    });
+    area.onpointerdown=e=>{
+        if(e.button!==0)return;
+        e.preventDefault();area.setPointerCapture(e.pointerId);
+        const x=area.scrollLeft+e.clientX,y=area.scrollTop+e.clientY;
+        area.style.cursor='grabbing';
+        area.onpointermove=ev=>{area.scrollLeft=x-ev.clientX;area.scrollTop=y-ev.clientY};
+        area.onlostpointercapture=()=>{area.onpointermove=null;area.style.cursor=''};
+    };
+    area.repaint=async()=>{
+        if(!definition)return;
+        const when=revision;
+        try{
+            const result=await mermaid.render('mdliteChart'+(++chartCounter),definition);
+            if(!area.isConnected||when!==revision)return;
+            const template=document.createElement('template');
+            template.innerHTML=result.svg;
+            const next=template.content.querySelector('svg');
+            if(!next)return;
+            const left=area.scrollLeft,top=area.scrollTop;
+            svg.replaceWith(next);svg=next;
+            width=height=0;
+            if(area.clientWidth){
+                bounds();scale(auto?null:zoom);
+                area.scrollLeft=left;area.scrollTop=top;
+            }
+        }catch(err){
+            if(when===revision&&area.isConnected)console.warn('Mermaid',err);
+        }
+    };
+    const resize=new ResizeObserver(()=>{
+        if(!area.clientWidth)return;
+        if(!width){bounds();scale(auto?null:zoom)}
+        else if(auto)scale();
+    });
+    chartObservers.set(area,resize);resize.observe(area);
+    requestAnimationFrame(()=>{if(area.clientWidth){bounds();scale()}});
+}
+function enhance(p,node){
+    if(node.nodeType!==1)return;
+    if(node.matches('.katex')&&node.closest('table')){
+        const math=node.querySelector('.katex-html');
+        if(math)mathResize.observe(math);
+    }
+    if(node.matches('table'))sizeTable(node);
+    node.querySelectorAll('table').forEach(sizeTable);
+    const add=svg=>{
+        const container=svg.parentElement;
+        if(container?.matches('.language-mermaid')&&p.root.contains(svg))diagram(p,container,svg);
+    };
+    if(node.matches('svg'))add(node);
+    node.querySelectorAll('.language-mermaid>svg').forEach(add);
+}
+new MutationObserver(records=>{
+    if(!chartObservers.size||!records.some(r=>r.removedNodes.length))return;
+    for(const [area,observer] of chartObservers)if(!area.isConnected){
+        observer.disconnect();chartObservers.delete(area);
+    }
+}).observe(document.body,{childList:true,subtree:true});
+// Capture source while Vditor still has it. Keep it out of the editable DOM.
+const chartSources=new Map();
+let chartConfig,chartCounter=0;
+function configureChart(config){
+    const c=appearance.tokens;
+    const variables={
+        darkMode:appearance.dark,background:c.card,textColor:c.ink,mainBkg:c.node,
+        primaryColor:c.node,primaryBorderColor:c.nodeLine,primaryTextColor:c.ink,
+        secondaryColor:c.chartSecondary,secondaryTextColor:c.ink,secondaryBorderColor:c.nodeLine,
+        tertiaryColor:c.chartThird,tertiaryTextColor:c.ink,lineColor:c.chartLine,
+        edgeLabelBackground:c.popup,actorBkg:c.node,actorBorder:c.nodeLine,actorTextColor:c.ink,
+        signalColor:c.chartLine,signalTextColor:c.ink,actorLineColor:c.muted,
+        noteBkgColor:c.chartSecondary,noteTextColor:c.ink,noteBorderColor:c.nodeLine,
+        taskBkgColor:c.primary,taskBorderColor:c.sage,taskTextColor:c.onPrimary,taskTextOutsideColor:c.ink,
+        gridColor:c.scroll,titleColor:c.ink,sectionBkgColor:c.tableStripe
+    };
+    return {...config,theme:appearance.dark?'base':'default',themeVariables:appearance.dark?variables:{},
+        securityLevel:'strict',fontFamily:'Segoe UI, Microsoft YaHei UI, sans-serif',
+        htmlLabels:false,flowchart:{...config.flowchart,htmlLabels:false}};
+}
+document.addEventListener('load',e=>{
+    if(e.target.tagName!=='SCRIPT'||!e.target.src.endsWith('/dist/js/mermaid/mermaid.min.js')||!window.mermaid)return;
+    const init=mermaid.initialize.bind(mermaid),draw=mermaid.render.bind(mermaid);
+    mermaid.initialize=config=>{chartConfig=config;return init(configureChart(config))};
+    mermaid.render=async(id,text,...args)=>{
+        if(id.startsWith('mdliteChart'))return draw(id,text,...args);
+        let result,when;
+        do{
+            when=revision;
+            result=await draw(id,text,...args);
+        }while(when!==revision);
+        chartSources.set(id,text);
+        if(chartSources.size>128)chartSources.delete(chartSources.keys().next().value);
+        return result;
+    };
+},true);
+function clearPane(p){
+    p.resetUI?.();
+    p.stopRestore?.();dismiss();closeViewer();
+    p.history=null;p.loaded=false;p.text=p.saved=p.initial=p.baseline='';
+    dirty(p,false);p.editing=false;
+    p.editor?.setValue('',true);
+    p.read.replaceChildren();p.read.hidden=p.edit.hidden=p.toggle.hidden=p.close.hidden=true;
+    p.empty.hidden=false;p.title.title='';p.title.textContent='窗口 1';updateModes(p);
+}
+function updateModes(p){
+    p.refresh?.();
+    p.format.hidden=!p.editing;
+    p.toggle.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===p.editing)));
+}
+function anchorTo(p,fragment){
+    let id=fragment;
+    try{id=decodeURIComponent(fragment)}catch{}
+    if(!id)return;
+    const target=scroller(p).querySelector('#'+CSS.escape(id))||
+        [...scroller(p).querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h=>h.textContent.trim().replace(/\s+/g,'-').toLowerCase()===id.toLowerCase());
+    target?.scrollIntoView({block:'start'});
+}
+for(let n=1;n<=3;n++)create(n);
+layout([1]);select(1,false);
+document.addEventListener('keydown',e=>{
+    if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.code==='KeyD'){
+        e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)send('theme');return;
+    }
+    if(e.key==='Escape'){dismiss();closeViewer();return}
+    if(e.target.closest('input,textarea,form'))return;
+    formatShortcut(panes[active],e);
+    if(e.defaultPrevented||e.isComposing||e.shiftKey||e.altKey||!(e.ctrlKey||e.metaKey))return;
+    const key=e.key.toLowerCase(),p=panes[active];
+    if(!['n','o','s','e','k','1','2','3'].includes(key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(main.inert||viewer)return;
+    if(key==='n'){if(!e.repeat)send('new')}
+    else if(key==='o')send('open');
+    else if(key==='s')send('save');
+    else if(key==='e')mode(p,!p.editing);
+    else if(key==='k'&&p.editing)linkShortcut(p);
+    else if(order[Number(key)-1])select(order[Number(key)-1]);
+},true);
+host.addEventListener('message',({data:m})=>{
+    const p=panes[m.pane];
+    try{
+        switch(m.type){
+            case 'theme':applyTheme(m).catch(fail);break;
+            case 'bound':{
+                const top=scroller(p).scrollTop;p.path=m.path;p.title.textContent=p.title.title=m.name;
+                load(p,m.text);scroller(p).scrollTop=top;break;
+            }
+            case 'pickedLink':if(floater?.pane===p.n)floater.picked(m.href);break;
+            case 'clear':clearPane(p);break;
+            case 'mode':mode(p,!p.editing);break;
+            case 'layout':sync=m.sync;layout(m.order);select(m.pane,false);break;
+            case 'load':
+                p.path=m.path||''; p.resetUI?.();p.title.textContent=p.title.title=m.name;
+                load(p,m.restored??m.text,m.anchor);
+                if(m.restored!=null){p.saved=m.text.replace(/\r\n?/g,'\n');dirty(p,p.text!==p.saved);p.hint('已恢复 · 请手动保存')}scroller(p).scrollTop=0;select(p.n,false);
+                if(m.created)startWriting(p);
+                break;
+            case 'inspect':
+                send('reply',p.n,{id:m.id,busy:p.busy||p.composing||false,dirty:!p.dot.hidden,text:value(p)});break;
+            case 'reload':{
+                const ok=!p.busy&&!p.composing&&(m.payload.force||p.dot.hidden&&value(p)===p.saved);
+                if(ok){
+                    const y=scroller(p).scrollTop;
+                    load(p,m.payload.text);p.banner.hidden=true;
+                    requestAnimationFrame(()=>scroller(p).scrollTop=y);
+                }
+                send('reply',p.n,{id:m.id,ok});break;
+            }
+            case 'snapshot':{
+                if(p.busy)throw Error('编辑器正在切换模式，请稍后重试。');
+                const text=value(p);
+                dirty(p,text!==p.saved);
+                if(!main.inert)main.previousFocus=document.activeElement;
+                main.inert=true;
+                send('reply',p.n,{id:m.id,text,dirty:text!==p.saved});
+                break;
+            }
+            case 'saved':
+                m.text=m.text.replace(/\r\n?/g,'\n');
+                checkpoint(p);p.history.text=m.text;p.saved=p.text=m.text;dirty(p,false);
+                if(p.editing){p.initial=m.text;p.baseline=p.editor.getValue()}
+                for(const i of m.peers)load(panes[i],m.text);
+                break;
+            case 'unlock':
+                if(main.inert){
+                    main.inert=false;
+                    if(panes[active].root.contains(main.previousFocus))main.previousFocus.focus({preventScroll:true});
+                }
+                break;
+        }
+    }catch(err){if(m.id)send('reply',m.pane,{id:m.id,error:String(err)});else fail(err)}
+});
+
+</script>
+<script src="reading.js"></script><script src="writing.js"></script><script src="local.js"></script></body>
+</html>
