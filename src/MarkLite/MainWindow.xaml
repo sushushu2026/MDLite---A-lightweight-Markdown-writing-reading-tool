@@ -1,0 +1,474 @@
+<Window x:Class="MarkLite.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
+        Icon="MDLite.ico" Title="MDLite" MinWidth="780" MinHeight="480" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Foreground="{DynamicResource Ink}" Background="{DynamicResource Paper}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        AllowDrop="True" PreviewDragOver="DragFiles" PreviewDrop="DropFiles"
+        PreviewKeyDown="Shortcut" Loaded="Start" Activated="Refresh" Closing="ClosingWindow">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <QuadraticEase x:Key="Ease" EasingMode="EaseOut"/>
+        <Style TargetType="Path" x:Key="Icon">
+            <Setter Property="Stroke" Value="{Binding RelativeSource={RelativeSource Self},Path=(TextElement.Foreground)}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="SnapsToDevicePixels" Value="False"/>
+        </Style>
+
+        <!-- Shared states keep pointer and keyboard feedback consistent. -->
+        <ControlTemplate x:Key="Surface" TargetType="ButtonBase">
+            <Grid Background="Transparent">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualStateGroup.Transitions>
+                            <VisualTransition GeneratedDuration="0:0:0.15" GeneratedEasingFunction="{StaticResource Ease}"/>
+                        </VisualStateGroup.Transitions>
+                        <VisualState x:Name="Normal"/>
+                        <VisualState x:Name="MouseOver">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            </Storyboard>
+                        </VisualState>
+                        <VisualState x:Name="Pressed">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            </Storyboard>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Label" Storyboard.TargetProperty="Opacity" To=".5" Duration="0"/>
+                            </Storyboard>
+                        </VisualState>
+                    </VisualStateGroup>
+                    <VisualStateGroup x:Name="CheckStates">
+                        <VisualStateGroup.Transitions>
+                            <VisualTransition GeneratedDuration="0:0:0.15" GeneratedEasingFunction="{StaticResource Ease}"/>
+                        </VisualStateGroup.Transitions>
+                        <VisualState x:Name="Unchecked"/>
+                        <VisualState x:Name="Checked">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Choice" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            </Storyboard>
+                        </VisualState>
+                    </VisualStateGroup>
+                    <VisualStateGroup x:Name="FocusStates">
+                        <VisualStateGroup.Transitions>
+                            <VisualTransition GeneratedDuration="0:0:0.15" GeneratedEasingFunction="{StaticResource Ease}"/>
+                        </VisualStateGroup.Transitions>
+                        <VisualState x:Name="Unfocused"/>
+                        <VisualState x:Name="Focused">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                            </Storyboard>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Border CornerRadius="8" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}"
+                        BorderBrush="{TemplateBinding BorderBrush}"/>
+                <Border x:Name="Hover" CornerRadius="8" Background="{DynamicResource Hover}" Opacity="0"/>
+                <Border x:Name="Choice" CornerRadius="12" Background="{DynamicResource Card}" Opacity="0">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Color="{DynamicResource ShadowColor}" Opacity=".13"/>
+                    </Border.Effect>
+                </Border>
+                <Border x:Name="Press" CornerRadius="8" Background="{DynamicResource Line}" Opacity="0"/>
+                <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                <Border x:Name="Ring" Opacity="0" IsHitTestVisible="False" CornerRadius="8"
+                        BorderThickness="1" BorderBrush="{DynamicResource Ring}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="Tag" Value="primary">
+                    <Setter TargetName="Press" Property="Background" Value="{DynamicResource PrimaryPressed}"/>
+                    <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PrimaryHover}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="sync">
+                    <Setter TargetName="Choice" Property="Background" Value="{DynamicResource Wash}"/>
+                    <Setter TargetName="Choice" Property="Effect" Value="{x:Null}"/>
+                    <Setter TargetName="Choice" Property="CornerRadius" Value="8"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style x:Key="Control" TargetType="ButtonBase">
+            <Setter Property="Template" Value="{StaticResource Surface}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource Control}"/>
+        <Style TargetType="ContextMenu">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{DynamicResource Menu}" CornerRadius="9" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="4">
+                            <ItemsPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="6,4" Background="{DynamicResource Line}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Grid Background="Transparent">
+                            <Border Background="{DynamicResource Wash}" CornerRadius="5" Opacity="0" x:Name="Tint"/>
+                            <ContentPresenter ContentSource="Header" Margin="12,7"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Sage}"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Tint" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Ease}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Tint" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" EasingFunction="{StaticResource Ease}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button" x:Key="CaptionButton">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ChromeHover}"/>
+                </Trigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="Tag" Value="exit"/>
+                        <Condition Property="IsMouseOver" Value="True"/>
+                    </MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource CloseHover}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource CloseText}"/>
+                </MultiTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="{DynamicResource Popup}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="9,6" CornerRadius="6">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb MinHeight="22">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="Grip" Background="{DynamicResource Scroll}" Margin="1,0" CornerRadius="3"/>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Muted}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="FrameBorder" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Popup x:Name="LayoutPopup" PlacementTarget="{Binding ElementName=LayoutButton}" Placement="Bottom"
+               HorizontalOffset="-252" VerticalOffset="3" StaysOpen="False" AllowsTransparency="True">
+            <Border Margin="8" Width="332" Padding="16,12,16,15" Background="{DynamicResource Popup}"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12"
+                    TextElement.Foreground="{DynamicResource Ink}" PreviewKeyDown="LayoutKey">
+                <Border.Effect>
+                    <DropShadowEffect ShadowDepth="2" BlurRadius="12" Color="{DynamicResource ShadowColor}" Opacity="0.22"/>
+                </Border.Effect>
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="恢复默认" Padding="8,0" Foreground="{DynamicResource Sage}" Click="ResetLayout"/>
+                        <TextBlock Text="文档布局" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel x:Name="LayoutRows" Margin="0,4,0,0"/>
+                    <Border Height="1" Margin="0,13,0,12" Background="{DynamicResource Line}"/>
+                    <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Text="应用于所有窗口 · 不修改文档内容"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+        <Border Grid.ColumnSpan="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="12,0,0,0">
+                <Button x:Name="ExitButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Tag="exit"
+                        ToolTip="关闭 (Alt+F4)" AutomationProperties.Name="关闭" Click="ExitClick">
+                    <Path Style="{StaticResource Icon}" Data="M3 3L13 13M13 3L3 13"/>
+                </Button>
+                <Button x:Name="MaxButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}"
+                        ToolTip="最大化" AutomationProperties.Name="最大化" Click="MaxClick">
+                    <Path x:Name="MaxGlyph" Style="{StaticResource Icon}" Data="M3 3H13V13H3Z"/>
+                </Button>
+                <Button x:Name="MinButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}"
+                        ToolTip="最小化" AutomationProperties.Name="最小化" Click="MinClick">
+                    <Path Style="{StaticResource Icon}" Data="M2.5 8H13.5"/>
+                </Button>
+                <Border DockPanel.Dock="Right" Width="1" Height="16" Margin="14,0,6,0" Background="{DynamicResource Line}"/>
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center" Background="{DynamicResource Primary}" Foreground="{DynamicResource OnPrimary}"
+                        Tag="primary" Click="SaveClick" ToolTip="保存当前文件 (Ctrl+S)" AutomationProperties.Name="保存" Padding="15,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="M2,1.5 H10.5 L14.5,5.5 V13 A1.5,1.5 0 0 1 13,14.5 H3 A1.5,1.5 0 0 1 1.5,13 V3 Q1.5,1.5 3,1.5 M5,1.5 V6 H10 V1.5 M5,14 V9 H11 V14"/>
+                        <TextBlock Margin="7,0,0,0" Text="保存"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ThemeButton" WindowChrome.IsHitTestVisibleInChrome="True" DockPanel.Dock="Right" Margin="0,0,10,0"
+                        Click="ChooseTheme" VerticalAlignment="Center" Width="34" Padding="0" AutomationProperties.Name="颜色模式">
+                    <Path x:Name="ThemeIcon" Style="{StaticResource Icon}"/>
+                </Button>
+                <Button x:Name="LayoutButton" WindowChrome.IsHitTestVisibleInChrome="True" DockPanel.Dock="Right"
+                        Click="ChooseLayout" VerticalAlignment="Center" Padding="9,0" Margin="0,0,4,0"
+                        ToolTip="文档布局 · 版心、文字、代码和表格" AutomationProperties.Name="文档布局">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="M2 2H14V14H2Z M2 6H14 M6 6V14"/>
+                        <TextBlock Text="布局" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
+                <DockPanel Width="228" LastChildFill="False" VerticalAlignment="Center">
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" Width="32" Padding="0" ToolTip="折叠侧边栏" Click="ToggleSidebar" AutomationProperties.Name="切换历史侧边栏">
+                        <Path Style="{StaticResource Icon}" Data="M3,2 H13 Q15,2 15,4 V12 Q15,14 13,14 H3 Q1,14 1,12 V4 Q1,2 3,2 Z M6,2 V14"/>
+                    </Button>
+                    <Image x:Name="Brand" Width="25" Height="25" Margin="7,0,0,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="MDLite" FontFamily="Georgia, Cambria" FontSize="19" Margin="5,0,0,1" VerticalAlignment="Center"/>
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" DockPanel.Dock="Right" Margin="0,0,14,0" BorderThickness="1" Click="Browse"
+                            ToolTip="打开 Markdown 文件 (Ctrl+O)" AutomationProperties.Name="打开">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="M2.5,8 H13.5 M8,2.5 V13.5"/>
+                            <TextBlock Text="打开" Margin="5,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="NewButton" WindowChrome.IsHitTestVisibleInChrome="True" Click="NewClick"
+                            BorderThickness="1" ToolTip="从空白文档或模板新建 (Ctrl+N)" AutomationProperties.Name="新建" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="M3 1.5H9L13 5.5V14.5H3Z M9 1.5V5.5H13 M6 10H10 M8 8V12"/>
+                            <TextBlock Text="新建" Margin="5,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <ToggleButton WindowChrome.IsHitTestVisibleInChrome="True" x:Name="Sync" Visibility="Collapsed" Tag="sync" Click="SyncClick" ToolTip="按阅读进度同步滚动" AutomationProperties.Name="同步滚动">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton" BasedOn="{StaticResource Control}">
+                                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Sage}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="M5,13 V2 L2,5 M5,2 L8,5 M11,3 V14 L8,11 M11,14 L14,11"/>
+                            <TextBlock x:Name="SyncLabel" Margin="7,0,0,0" Text="同步滚动"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border x:Name="Sidebar" Grid.Row="1" Width="240" Background="{DynamicResource Stone}" ClipToBounds="True"
+                BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Width="239" HorizontalAlignment="Left" Margin="0,16,0,12">
+                <Grid DockPanel.Dock="Top" Margin="14,0,14,21" Height="34">
+                    <Border CornerRadius="8" Background="{DynamicResource Search}"/>
+                    <Border x:Name="Glow" CornerRadius="8" Opacity="0" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Glow}" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="9" ShadowDepth="0" Color="{DynamicResource SageColor}" Opacity=".26"/>
+                        </Border.Effect>
+                    </Border>
+                    <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Margin="11,0,0,0" Width="14" Height="14"
+                          Data="M10.5,5.8 A4.7,4.7 0 1 1 1.1,5.8 A4.7,4.7 0 1 1 10.5,5.8 M9.2,9.2 L13,13"
+                          Stroke="{DynamicResource Muted}"/>
+                    <TextBox x:Name="Filter" Foreground="{DynamicResource Ink}" Background="Transparent" Padding="0" VerticalContentAlignment="Center"
+                             CaretBrush="{DynamicResource Sage}" SelectionBrush="{DynamicResource Sage}"
+                             TextChanged="Search" AutomationProperties.Name="搜索文件名或路径">
+                        <TextBox.Template>
+                            <ControlTemplate TargetType="TextBox">
+                                <Border Background="Transparent" Padding="32,0,9,0">
+                                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </TextBox.Template>
+                    </TextBox>
+                    <TextBlock Foreground="{DynamicResource Placeholder}" Text="搜索文件名或路径" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="34,0,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=Filter}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid.Triggers>
+                        <EventTrigger RoutedEvent="GotKeyboardFocus">
+                            <BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Ease}"/>
+                            </Storyboard></BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="LostKeyboardFocus">
+                            <BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" EasingFunction="{StaticResource Ease}"/>
+                            </Storyboard></BeginStoryboard>
+                        </EventTrigger>
+                    </Grid.Triggers>
+                </Grid>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="18,0,0,10">
+                    <TextBlock Text="最近打开" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource Badge}" CornerRadius="9" Padding="6,1" MinWidth="19" Margin="8,0,0,0">
+                        <TextBlock x:Name="CountLabel" TextAlignment="Center" Foreground="{DynamicResource BadgeText}" FontSize="12" Text="0"/>
+                    </Border>
+                </StackPanel>
+                <Grid Margin="10,0">
+                    <StackPanel x:Name="HistoryHint" VerticalAlignment="Top" Margin="0,48,0,0" HorizontalAlignment="Center"
+                                TextBlock.Foreground="{DynamicResource Muted}" IsHitTestVisible="False">
+                        <Path Style="{StaticResource Icon}" Stroke="{DynamicResource Faint}" Width="30" Height="32" HorizontalAlignment="Center"
+                              Data="M7,2 H18 L25,9 V27 Q25,30 22,30 H7 Q4,30 4,27 V5 Q4,2 7,2 Z M18,2 V9 H25 M10,15 H19 M10,20 H17"/>
+                        <TextBlock x:Name="EmptyList" TextAlignment="Center" Margin="0,12,0,5" Text="暂无历史记录"/>
+                        <TextBlock x:Name="HintText" TextAlignment="Center" FontSize="12" Text="打开的文件会显示在这里"/>
+                    </StackPanel>
+                    <ListBox x:Name="History" Foreground="{DynamicResource Ink}" Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Button PreviewMouseLeftButtonDown="BeginHistoryDrag" PreviewMouseMove="DragHistory" Click="OpenRecent" ToolTip="{Binding Hint}" Margin="0,2" Height="Auto" Padding="10,9"
+                                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Control}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Current}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource Wash}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Sage}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Missing}" Value="True">
+                                                    <Setter Property="Opacity" Value=".62"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <Button.ContextMenu>
+                                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                            <MenuItem Header="选择打开位置…" Click="OpenRecent"/>
+                                            <Separator/>
+                                            <MenuItem Header="在资源管理器中定位" Click="Reveal"/>
+                                            <MenuItem Header="复制文件完整路径" Click="CopyPath"/>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding PinLabel}" Click="Pin"/>
+                                            <MenuItem Header="从历史记录移除" Click="Remove"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <DockPanel>
+                                        <Path Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,2,9,0"
+                                              Data="M2.5,2 Q2.5,1 4,1 H9 L13.5,5.5 V14 Q13.5,15 12,15 H4 Q2.5,15 2.5,14 Z M9,1 V5.5 H13 M5.5,9 H10.5 M5.5,12 H9"/>
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Path x:Name="Pinned" Visibility="Collapsed" DockPanel.Dock="Right" Stroke="{DynamicResource Sage}"
+                                                      Style="{StaticResource Icon}" Margin="5,0,0,0" Data="M8,1 L15,8 M9,2 L5,6 L2,7 L9,14 L10,11 L14,7 M5.5,10.5 L1,15"/>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <TextBlock x:Name="Location" Text="{Binding Folder}" Margin="0,4,0,0"
+                                                       FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                        <Setter TargetName="Pinned" Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Missing}" Value="True">
+                                        <Setter TargetName="Location" Property="Text" Value="文件不可用 · 右键移除记录"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </DockPanel>
+        </Border>
+        <wv:WebView2 x:Name="Browser" Grid.Row="1" Grid.Column="1" Margin="0,0,5,5"/>
+    </Grid>
+    </Border>
+</Window>
